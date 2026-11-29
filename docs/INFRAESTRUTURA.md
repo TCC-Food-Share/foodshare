@@ -155,8 +155,10 @@ O front e a API ficam em subdomínios distintos do mesmo site
   ficam no módulo `jobs/`.
 - **De hora em hora:** limpeza das contas não confirmadas há mais de 24
   horas (RN48), tarefa `unverified-accounts-cleanup`.
-- **Uma tarefa diária às 08:00 (`America/Sao_Paulo`)**, nesta ordem:
-  1. Expiração de pedidos `Pendente` (RF72).
+- **Uma tarefa diária às 08:00 (`America/Sao_Paulo`)**, `daily-jobs`: uma
+  entrada única que roda as etapas em ordem, cada uma isolada (a falha de uma
+  vai para o log e não impede a seguinte). Etapas:
+  1. Expiração de pedidos `Pendente` (RF72), tarefa `order-expiration`.
   2. Lembrete do estabelecimento, 5º dia (RF74).
   3. Lembretes da entidade, 3º e 7º dia (RF73).
 
@@ -168,7 +170,9 @@ O front e a API ficam em subdomínios distintos do mesmo site
   por ambiente (é o caso hoje). Se um dia houver réplicas, a tarefa precisa
   de trava (ex.: advisory lock do Postgres) antes de escalar.
 - Para testar sem esperar o horário, as tarefas também ficam acessíveis por
-  uma rota de administrador: `POST /admin/jobs/:name/run`.
+  uma rota de administrador: `POST /admin/jobs/:name/run`. Cada etapa é
+  disparada pelo seu nome (`unverified-accounts-cleanup`,
+  `order-expiration`); a `daily-jobs` não tem rota própria.
 
 ## Variáveis de ambiente
 

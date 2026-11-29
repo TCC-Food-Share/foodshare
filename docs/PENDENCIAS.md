@@ -161,6 +161,19 @@ requisição.
 (tarefa diária no módulo `jobs/`, a partir da 6.1, apagando por
 `createdAt`, que já tem índice). Registrar a decisão em `docs/REQUISITOS.md`.
 
+## "Hoje" do feed no fuso UTC
+
+**Situação:** o feed, o detalhe do alimento e o pedido consideram vencido o
+alimento com validade anterior a `startOfTodayUtc()` (`foods/food-dates.ts`),
+que usa o dia em UTC. Entre 21:00 e 23:59 de Brasília o dia UTC já é o
+seguinte, então o alimento que vence naquele dia some do feed e recusa pedido
+três horas antes. A tarefa de expiração da 6.1 (RF72, DT66) usa o dia de
+Brasília, então trata o mesmo alimento como válido até a meia-noite.
+
+**O que decidir:** se o feed passa a usar o dia de Brasília
+(`startOfTodayInBrasiliaUtc()`, criado na 6.1), alinhando com a RN19 e a
+tarefa. Retomar na 7.1 ou na 7.2.
+
 ## Versão do Node no build (Nixpacks)
 
 **Situação:** o Nixpacks está fixado em Node 22.13.1
