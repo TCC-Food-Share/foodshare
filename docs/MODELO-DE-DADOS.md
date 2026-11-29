@@ -162,6 +162,11 @@ entram de uma vez: a 3.2 grava `ESTABLISHMENT` e `BENEFICIARY_ENTITY`, e as
 changes 4.4, 5.3 e 6.1 gravam o valor de cada fluxo delas. A 4.4 grava a parte
 que excluiu a própria conta, `ESTABLISHMENT` ou `BENEFICIARY_ENTITY` (DT44).
 
+Aplicado na 6.1 (`order_status_order_date_index`): o índice
+`(statusId, orderDate)`, usado pela tarefa de expiração (RF72) e, na 6.2,
+pelo lembrete do estabelecimento (RF74). Os pedidos cancelados pela tarefa
+gravam `cancelledBy = SYSTEM` (DT44).
+
 ## Listas padronizadas: regras comuns
 
 - **Nome único sem maiúsculas e sem acentos (RN37):** além do `@unique`
