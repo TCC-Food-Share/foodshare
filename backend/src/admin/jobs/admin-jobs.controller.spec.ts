@@ -4,6 +4,10 @@ jest.mock('@thallesp/nestjs-better-auth', () => ({
   Session: () => () => undefined,
 }));
 
+import { PATH_METADATA } from '@nestjs/common/constants';
+
+import { ROLE } from '../../auth/roles.constants';
+import { ROLES_KEY } from '../../auth/roles.guard';
 import { JOB_NOT_FOUND } from '../../jobs/jobs.constants';
 import { JobsService } from '../../jobs/jobs.service';
 import type { PrismaService } from '../../prisma/prisma.service';
@@ -49,5 +53,10 @@ describe('AdminJobsController', () => {
       entityId: 'order-expiration',
       details: { affected: 3 },
     });
+  });
+
+  it('lives under /admin/jobs and requires the Administrator role', () => {
+    expect(Reflect.getMetadata(PATH_METADATA, AdminJobsController)).toBe('admin/jobs');
+    expect(Reflect.getMetadata(ROLES_KEY, AdminJobsController)).toEqual([ROLE.ADMINISTRATOR]);
   });
 });

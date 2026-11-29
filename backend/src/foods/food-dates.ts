@@ -1,4 +1,4 @@
-const BRASILIA_TIME_ZONE = 'America/Sao_Paulo';
+export const BRASILIA_TIME_ZONE = 'America/Sao_Paulo';
 
 // en-CA formats as yyyy-mm-dd, which compares as text in date order.
 const isoDateInBrasilia = new Intl.DateTimeFormat('en-CA', {
@@ -31,4 +31,14 @@ export function isAfterTodayInBrasilia(date: string): boolean {
 /** Midnight of the given day (yyyy-mm-dd) in Brasília. Brazil has had no daylight saving since 2019. */
 export function brasiliaMidnight(date: string): Date {
   return new Date(`${date.slice(0, 10)}T03:00:00.000Z`);
+}
+
+export function startOfTodayInBrasiliaUtc(now: Date = new Date()): Date {
+  return new Date(`${dateInBrasilia(now)}T00:00:00.000Z`);
+}
+
+export function daysBefore(date: string, days: number): string {
+  const day = new Date(`${date.slice(0, 10)}T00:00:00.000Z`);
+  day.setUTCDate(day.getUTCDate() - days);
+  return day.toISOString().slice(0, 10);
 }

@@ -28,8 +28,9 @@ export class AdminJobsController {
     summary: 'Execução manual de tarefa',
     description:
       'Executa imediatamente uma tarefa agendada do sistema, para testes sem esperar o ' +
-      'horário programado. A execução é registrada na auditoria (`job.run`). Restrita a ' +
-      'administradores.',
+      'horário programado. Tarefas disponíveis: `unverified-accounts-cleanup` (limpeza das ' +
+      'contas não confirmadas, RN48) e `order-expiration` (expiração de pedidos pendentes, ' +
+      'RF72). A execução é registrada na auditoria (`job.run`). Restrita a administradores.',
   })
   @ApiOkResponse({ description: 'Tarefa executada.', type: RunJobResponseDto })
   @ApiNotFoundResponse({ description: 'Nenhuma tarefa com esse nome (`code: JOB_NOT_FOUND`).' })
