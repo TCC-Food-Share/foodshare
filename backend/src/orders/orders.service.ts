@@ -323,7 +323,10 @@ export class OrdersService {
       // Food first, then the order, as in accept/receive. The stock effect depends on the status
       // read after the lock: an accept that won the race has already taken the stock.
       await lockFood(tx, found.foodId);
-      const order = await tx.order.findUniqueOrThrow({ where: { id: found.id } });
+      const order = await tx.order.findUnique({ where: { id: found.id } });
+      if (!order) {
+        throw new NotFoundException('Order not found.');
+      }
       if (order.statusId !== pendingId && order.statusId !== inProgressId) {
         throw orderConflict(ORDER_CONFLICT_CODES.notOpen, 'Order is not open.');
       }

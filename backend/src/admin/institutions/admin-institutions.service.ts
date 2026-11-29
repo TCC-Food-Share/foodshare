@@ -25,6 +25,7 @@ import {
 import { assertSelectableReason } from '../../orders/cancellation-reason';
 import { lockOrders } from '../../orders/order-locks';
 import { PrismaService } from '../../prisma/prisma.service';
+import { brasiliaDay } from '../lists/common/day-month-year';
 import { type Paginated, paginateInMemory } from '../lists/common/paginate-in-memory';
 import type {
   AdminInstitutionFoodDto,
@@ -86,13 +87,6 @@ interface SearchableRow extends AdminInstitutionRowDto {
   searchText: string[];
   searchDigits: string[];
 }
-
-const registeredOn = new Intl.DateTimeFormat('pt-BR', {
-  timeZone: 'America/Sao_Paulo',
-  day: '2-digit',
-  month: '2-digit',
-  year: 'numeric',
-});
 
 /** What the permanent deletion removed from the institution's own records. */
 interface DeletedRecords {
@@ -502,7 +496,7 @@ export class AdminInstitutionsService {
         address.complement ?? '',
         address.city,
         address.state,
-        registeredOn.format(row.createdAt),
+        brasiliaDay.format(row.createdAt),
       ],
       searchDigits: [
         digitsOf(row.cnpj),

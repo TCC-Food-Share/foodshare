@@ -149,6 +149,7 @@ describe('OrdersService', () => {
       create: jest.fn<(args: unknown) => Promise<unknown>>(),
       findFirst: jest.fn<(args: unknown) => Promise<unknown>>(),
       findMany: jest.fn<(args: unknown) => Promise<unknown[]>>(),
+      findUnique: jest.fn<(args: unknown) => Promise<unknown>>(),
       findUniqueOrThrow: jest.fn<(args: unknown) => Promise<unknown>>(),
       updateMany: jest.fn<(args: unknown) => Promise<{ count: number }>>(),
     },
@@ -906,10 +907,10 @@ describe('OrdersService', () => {
       ...extra,
     });
     // First read: the order reread after the lock. Second: the order returned to the client.
-    const orderAfterLock = (statusId: number) =>
-      prismaMock.order.findUniqueOrThrow
-        .mockResolvedValueOnce({ ...pendingOrderRow, statusId })
-        .mockResolvedValueOnce(cancelledOrderRow);
+    const orderAfterLock = (statusId: number) => {
+      prismaMock.order.findUnique.mockResolvedValueOnce({ ...pendingOrderRow, statusId });
+      prismaMock.order.findUniqueOrThrow.mockResolvedValueOnce(cancelledOrderRow);
+    };
     const asEntity = () => prismaMock.establishment.findUnique.mockResolvedValue(null);
     const badRequestCode = async (promise: Promise<unknown>): Promise<unknown> => {
       const error = await promise.catch((e: unknown) => e);
@@ -959,7 +960,7 @@ describe('OrdersService', () => {
       expect(prismaMock.cancellationReason.findUnique.mock.invocationCallOrder[0]).toBeLessThan(
         lockCall,
       );
-      expect(lockCall).toBeLessThan(prismaMock.order.findUniqueOrThrow.mock.invocationCallOrder[0]);
+      expect(lockCall).toBeLessThan(prismaMock.order.findUnique.mock.invocationCallOrder[0]);
     });
 
     it('keeps the food and the other orders when the order was pending', async () => {
@@ -1069,11 +1070,22 @@ describe('OrdersService', () => {
       ['Doado', 4],
       ['Cancelado', 5],
     ])('answers ORDER_NOT_OPEN for an order already "%s"', async (_name, statusId) => {
-      prismaMock.order.findUniqueOrThrow.mockResolvedValueOnce({ ...pendingOrderRow, statusId });
+      prismaMock.order.findUnique.mockResolvedValueOnce({ ...pendingOrderRow, statusId });
 
       expect(await conflictCode(service.cancel(20, 50, { cancellationReasonId: 4 }))).toBe(
         'ORDER_NOT_OPEN',
       );
+      expectNothingChanged();
+    });
+
+    it('answers 404 when the order was deleted while waiting for the food lock', async () => {
+      prismaMock.order.findUnique.mockResolvedValueOnce(null);
+
+      const error = await service
+        .cancel(20, 50, { cancellationReasonId: 4 })
+        .catch((e: unknown) => e);
+
+      expect(error).toBeInstanceOf(NotFoundException);
       expectNothingChanged();
     });
 

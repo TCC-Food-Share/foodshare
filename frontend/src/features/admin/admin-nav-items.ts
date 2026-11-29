@@ -23,7 +23,7 @@ export interface AdminNavGroup {
   items: AdminNavItem[];
 }
 
-export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
+export const ADMIN_NAV_GROUPS = [
   {
     label: 'Gestão',
     items: [
@@ -44,6 +44,10 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
       { label: 'Termos proibidos', to: '/admin/termos-proibidos', icon: BanIcon },
     ],
   },
-];
+] as const satisfies readonly AdminNavGroup[];
 
-export const ADMIN_NAV_ITEMS = ADMIN_NAV_GROUPS.flatMap((group) => group.items);
+type AdminSection = (typeof ADMIN_NAV_GROUPS)[number]['items'][number];
+
+export const ADMIN_NAV_ITEMS = ADMIN_NAV_GROUPS.flatMap<AdminSection>((group) => group.items);
+
+export type AdminSectionPath = AdminSection['to'];

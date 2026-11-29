@@ -384,6 +384,10 @@ transação, nesta ordem:
   Trava o estabelecimento (`FOR SHARE`) → alimento (`FOR UPDATE`) → pedidos (travados em
   ordem de id) → pedidos → alimento → imagem no MinIO depois do commit. Pedido apagado não
   devolve quantidade: o estoque sai com o alimento.
+- **Pedido (RF54):** vale para qualquer pedido, em qualquer status (DT61). Trava o
+  estabelecimento (`FOR SHARE`) → alimento (`FOR UPDATE`) → pedido (`FOR UPDATE`) → relê o
+  status → se `Em andamento` e o alimento não está excluído, devolve a quantidade ao estoque
+  (RN09, DT32) → pedido.
 - **Conta não confirmada (RN48, tarefa de hora em hora):** trava a linha do
   usuário com `emailVerified = false` (`FOR UPDATE`) → instituição →
   endereço → códigos em `verification` → usuário (sessões e contas em

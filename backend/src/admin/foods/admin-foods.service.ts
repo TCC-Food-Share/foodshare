@@ -32,6 +32,7 @@ import {
 import { lockOrders } from '../../orders/order-locks';
 import { ORDER_STATUS } from '../../orders/orders.constants';
 import { PrismaService } from '../../prisma/prisma.service';
+import { brasiliaDay, dayMonthYear } from '../lists/common/day-month-year';
 import { type Paginated, paginateInMemory } from '../lists/common/paginate-in-memory';
 import type {
   AdminFoodDetailDto,
@@ -70,10 +71,7 @@ const AUDIT_ENTITY = 'Food';
 
 // The expiration date is a calendar day stored at UTC midnight; the publication is an instant shown
 // in Brasília. Each is formatted in the zone that gives back the day the screen shows.
-const dayMonthYear = (timeZone: string) =>
-  new Intl.DateTimeFormat('pt-BR', { timeZone, day: '2-digit', month: '2-digit', year: 'numeric' });
 const expirationDay = dayMonthYear('UTC');
-const publicationDay = dayMonthYear('America/Sao_Paulo');
 
 interface SearchableRow extends AdminFoodRowDto {
   searchText: string[];
@@ -117,7 +115,7 @@ export class AdminFoodsService {
           food.establishment.companyName,
           food.establishment.tradeName ?? '',
           expirationDay.format(food.expirationDate),
-          publicationDay.format(food.publishedAt),
+          brasiliaDay.format(food.publishedAt),
         ],
       };
     });

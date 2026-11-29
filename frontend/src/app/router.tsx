@@ -4,8 +4,7 @@ import { createBrowserRouter, Navigate } from 'react-router-dom';
 import { AppShell } from '@/components/layout/app-shell';
 import { AdminHomePage } from '@/features/admin/admin-home-page';
 import { AdminLayout } from '@/features/admin/admin-layout';
-import { ADMIN_NAV_ITEMS } from '@/features/admin/admin-nav-items';
-import { AdminPlaceholderPage } from '@/features/admin/admin-placeholder-page';
+import { ADMIN_NAV_ITEMS, type AdminSectionPath } from '@/features/admin/admin-nav-items';
 import { AdminAdministratorsPage } from '@/features/admin/administrators/admin-administrators-page';
 import { AdminFoodDetailPage } from '@/features/admin/foods/admin-food-detail-page';
 import { AdminFoodEditPage } from '@/features/admin/foods/admin-food-edit-page';
@@ -21,6 +20,9 @@ import { AdminCategoriesPage } from '@/features/admin/lists/admin-categories-pag
 import { AdminFoodItemsPage } from '@/features/admin/lists/admin-food-items-page';
 import { AdminMeasurementUnitsPage } from '@/features/admin/lists/admin-measurement-units-page';
 import { AdminProhibitedTermsPage } from '@/features/admin/lists/admin-prohibited-terms-page';
+import { AdminOrderDetailPage } from '@/features/admin/orders/admin-order-detail-page';
+import { ADMIN_ORDERS_PATH } from '@/features/admin/orders/admin-orders-api';
+import { AdminOrdersPage } from '@/features/admin/orders/admin-orders-page';
 import { AdminSuggestionsPage } from '@/features/admin/suggestions/admin-suggestions-page';
 import { ConfirmEmailPage } from '@/features/auth/confirm-email/confirm-email-page';
 import { ForgotPasswordPage } from '@/features/auth/forgot-password/forgot-password-page';
@@ -40,10 +42,11 @@ import { OrderDetailPage } from '@/features/orders/order-detail-page';
 import { OrdersPage } from '@/features/orders/orders-page';
 import { ProfilePage } from '@/features/profile/profile-page';
 
-const ADMIN_LIST_PAGES: Record<string, ReactNode> = {
+const ADMIN_LIST_PAGES: Record<AdminSectionPath, ReactNode> = {
   '/admin/administradores': <AdminAdministratorsPage />,
   [INSTITUTIONS_PATH]: <AdminInstitutionsPage />,
   [ADMIN_FOODS_PATH]: <AdminFoodsPage />,
+  [ADMIN_ORDERS_PATH]: <AdminOrdersPage />,
   '/admin/categorias': <AdminCategoriesPage />,
   '/admin/catalogo': <AdminFoodItemsPage />,
   '/admin/unidades': <AdminMeasurementUnitsPage />,
@@ -123,7 +126,7 @@ export const router = createBrowserRouter([
               { index: true, element: <AdminHomePage /> },
               ...ADMIN_NAV_ITEMS.map((item) => ({
                 path: item.to,
-                element: ADMIN_LIST_PAGES[item.to] ?? <AdminPlaceholderPage title={item.label} />,
+                element: ADMIN_LIST_PAGES[item.to],
               })),
               { path: `${INSTITUTIONS_PATH}/nova`, element: <AdminInstitutionCreatePage /> },
               { path: `${INSTITUTIONS_PATH}/:slug/:id`, element: <AdminInstitutionProfilePage /> },
@@ -133,6 +136,7 @@ export const router = createBrowserRouter([
               },
               { path: `${ADMIN_FOODS_PATH}/:id`, element: <AdminFoodDetailPage /> },
               { path: `${ADMIN_FOODS_PATH}/:id/editar`, element: <AdminFoodEditPage /> },
+              { path: `${ADMIN_ORDERS_PATH}/:id`, element: <AdminOrderDetailPage /> },
               { path: '*', element: <Navigate to={ADMIN_HOME} replace /> },
             ],
           },
