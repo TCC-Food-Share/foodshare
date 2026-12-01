@@ -227,6 +227,8 @@ model Order {
   cancellationReason   CancellationReason? @relation(fields: [cancellationReasonId], references: [id])
   cancelledBy          OrderCancelledBy?
 
+  reminders OrderReminder[]
+
   @@index([foodId, statusId])
   @@index([beneficiaryEntityId, statusId])
   @@index([statusId, orderDate])
@@ -243,6 +245,23 @@ enum OrderCancelledBy {
   BENEFICIARY_ENTITY
   ADMINISTRATOR
   SYSTEM
+}
+
+enum OrderReminderKind {
+  ENTITY_DAY_3
+  ENTITY_DAY_7
+  ESTABLISHMENT_DAY_5
+}
+
+model OrderReminder {
+  id      Int               @id @default(autoincrement())
+  orderId Int
+  order   Order             @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  kind    OrderReminderKind
+  sentAt  DateTime          @default(now())
+
+  @@unique([orderId, kind])
+  @@map("order_reminder")
 }
 
 model FoodCatalogItem {
