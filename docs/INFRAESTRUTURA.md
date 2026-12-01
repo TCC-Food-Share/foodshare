@@ -127,24 +127,33 @@ O front e a API ficam em subdomínios distintos do mesmo site
     "kind": "ENTITY_DAY_3",
     "phone": "5518999999999",
     "institutionName": "Lar Esperança",
+    "counterpartName": "Padaria Pão Bom",
     "foodName": "Arroz",
-    "quantity": "10",
+    "quantity": "2,5",
     "unit": "kg",
     "orderId": 123,
     "orderUrl": "https://app.foodshare.com.br/pedidos/123"
   }
   ```
 
-  O texto da mensagem fica no n8n, não no backend.
+  O texto da mensagem fica no n8n, não no backend. `institutionName` é o nome
+  público (RN36) de quem recebe a mensagem e `counterpartName` o da outra
+  instituição do pedido (DT70). `quantity` vai no formato brasileiro, sem zeros
+  à direita e sem separador de milhar; `unit` é a sigla da unidade.
 
-- O telefone vai em formato internacional, só dígitos (`55` + DDD + número).
-  É a mesma conversão do link `wa.me` (RF09); uma função única no backend
-  faz as duas.
+- O telefone vai em formato internacional, só dígitos (`55` + DDD + número),
+  pelo `toWhatsappNumber` (`backend/src/whatsapp/`). É a mesma regra do link
+  `wa.me` (RF09), que o frontend monta em `lib/whatsapp.ts`; as duas precisam
+  continuar iguais. Celular institucional de 10 dígitos (fixo) não recebe
+  lembrete (DT68).
 - Timeout curto (5 s) e nenhuma nova tentativa na mesma execução. Se a
-  chamada falhar, a tarefa do dia seguinte tenta de novo, porque o lembrete
-  só é gravado em `order_reminder` depois de sucesso (RN42).
+  chamada falhar, a tarefa do dia seguinte tenta de novo, enquanto o pedido
+  estiver na janela do lembrete (DT67), porque o lembrete só é gravado em
+  `order_reminder` depois de sucesso (RN42).
 - **`N8N_WEBHOOK_URL` vazio = lembretes desligados.** É o estado padrão até
-  existir o número dedicado (pendência P01 em `docs/REQUISITOS.md`).
+  existir o número dedicado (pendência P01 em `docs/REQUISITOS.md`). Com a URL
+  preenchida e `N8N_WEBHOOK_SECRET` ou `FRONTEND_URL` vazio, os lembretes
+  também ficam desligados, com log de erro de configuração.
 - Para testar sem número, usar um fluxo de teste no n8n que só registra o
   payload.
 
@@ -159,12 +168,15 @@ O front e a API ficam em subdomínios distintos do mesmo site
   entrada única que roda as etapas em ordem, cada uma isolada (a falha de uma
   vai para o log e não impede a seguinte). Etapas:
   1. Expiração de pedidos `Pendente` (RF72), tarefa `order-expiration`.
-  2. Lembrete do estabelecimento, 5º dia (RF74).
-  3. Lembretes da entidade, 3º e 7º dia (RF73).
+  2. Lembrete do estabelecimento, 5º dia (RF74), tarefa
+     `establishment-reminders`.
+  3. Lembretes da entidade, 3º e 7º dia (RF73), tarefa `entity-reminders`.
 
-  Os dias são contados em dias corridos a partir de `orderDate` (pendentes)
-  ou `acceptedAt` (em andamento). Às 08:00 a mensagem chega em horário
-  comercial.
+  Os dias são contados em dias corridos no fuso de Brasília a partir de
+  `orderDate` (pendentes) ou `acceptedAt` (em andamento) (DT65, DT67). Cada
+  lembrete vale do seu dia até a véspera do marco seguinte (estabelecimento
+  do 5º ao 6º; entidade do 3º ao 6º e do 7º ao 13º). Às 08:00 a mensagem chega
+  em horário comercial.
 
 - As tarefas são idempotentes e assumem **uma única instância** do backend
   por ambiente (é o caso hoje). Se um dia houver réplicas, a tarefa precisa
@@ -172,7 +184,9 @@ O front e a API ficam em subdomínios distintos do mesmo site
 - Para testar sem esperar o horário, as tarefas também ficam acessíveis por
   uma rota de administrador: `POST /admin/jobs/:name/run`. Cada etapa é
   disparada pelo seu nome (`unverified-accounts-cleanup`,
-  `order-expiration`); a `daily-jobs` não tem rota própria.
+  `order-expiration`, `establishment-reminders`, `entity-reminders`); a
+  `daily-jobs` não tem rota própria. Nas tarefas de lembrete, o número
+  afetado é o de lembretes enviados.
 
 ## Variáveis de ambiente
 

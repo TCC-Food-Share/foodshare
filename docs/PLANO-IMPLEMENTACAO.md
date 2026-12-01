@@ -59,7 +59,7 @@ paralelas. Se uma spec antiga conflitar com `docs/REQUISITOS.md`, vale o
 | 5.4 | `admin-alimentos`               | RF50–RF53                                   | 2.2, 5.1       | 09/11 | ✅     |
 | 5.5 | `admin-pedidos`                 | RF54–RF56, RN13                             | 3.3, 5.1       | 10/11 | ✅     |
 | 6.1 | `expiracao-pedidos`             | RF72, RN11                                  | 3.2            | 11/11 | ✅     |
-| 6.2 | `lembretes-whatsapp`            | RF73, RF74, RNF17, RN42–RN44                | 6.1            | 13/11 | ⬜     |
+| 6.2 | `lembretes-whatsapp`            | RF73, RF74, RNF17, RN42–RN44                | 6.1            | 13/11 | ✅     |
 | 7.1 | `revisao-visual`                | RNF01–RNF03, `docs/PENDENCIAS.md`           | todas as telas | 16/11 | ⬜     |
 | 7.2 | `testes-casos-tcc`              | CTs do documento do TCC                     | 7.1            | 18/11 | ⬜     |
 | 7.3 | `deploy-producao`               | Ambiente de produção                        | 7.2            | 20/11 | ⬜     |

@@ -263,7 +263,13 @@ status. A sugestão não guarda a opção criada.
 |           | `@@unique([orderId, kind])`            | RN42: cada lembrete sai no máximo uma vez. A tarefa pode rodar de novo sem duplicar |
 
 A linha só é gravada depois que o webhook do n8n responde com sucesso. Se
-ele falhar, a próxima execução tenta de novo.
+ele falhar, a próxima execução tenta de novo, dentro da janela do lembrete
+(DT67).
+
+Aplicado na 6.2 (`order_reminder`): o enum `OrderReminderKind`, a tabela e
+`Order.reminders`. O `onDelete: Cascade` faz as exclusões permanentes de
+pedido, alimento e instituição levarem os lembretes junto, sem mudar a ordem
+de exclusão.
 
 ### `AuditLog` → `audit_log`
 
