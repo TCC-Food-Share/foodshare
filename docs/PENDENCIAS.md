@@ -15,7 +15,11 @@ Food Share conectado ao n8n.
 - Comprar um chip pré-pago.
 - Conectar o número no n8n.
 - Criar o fluxo que recebe o webhook (validando o `X-Webhook-Secret`) e envia a mensagem.
-- Preencher as variáveis no Coolify.
+- Preencher no Coolify `N8N_WEBHOOK_URL`, `N8N_WEBHOOK_SECRET` e `FRONTEND_URL`
+  (sem qualquer uma delas, os lembretes continuam desligados).
+- Conferir pela rota manual (`POST /admin/jobs/establishment-reminders/run` e
+  `/entity-reminders/run`) e pelo log do backend. Pedidos fora da janela da
+  DT67 não recebem lembrete, então ligar não dispara mensagens antigas.
 
 Manter o chip com recarga periódica, para a operadora não cancelar a linha.
 
