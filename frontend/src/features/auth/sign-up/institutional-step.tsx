@@ -5,6 +5,7 @@ import { Textarea } from '@/components/ui/textarea';
 import type { SignUpInput } from '@/features/auth/sign-up/sign-up-schema';
 import { TextField } from '@/features/auth/sign-up/text-field';
 import { CNPJ_MASK, PHONE_MASK, phoneModify } from '@/lib/masks';
+import { WHATSAPP_REMINDER_NOTICE } from '@/lib/whatsapp';
 
 export function InstitutionalStep({ control }: { control: Control<SignUpInput> }) {
   return (
@@ -42,6 +43,7 @@ export function InstitutionalStep({ control }: { control: Control<SignUpInput> }
         control={control}
         name="institutionalPhone"
         label="Celular institucional"
+        description={WHATSAPP_REMINDER_NOTICE}
         mask={PHONE_MASK}
         modify={phoneModify}
         autoComplete="tel"

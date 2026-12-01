@@ -13,7 +13,14 @@ import { useFormContext, useWatch } from 'react-hook-form';
 import { CityAutocomplete } from '@/components/city-autocomplete';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
+import {
+  FormControl,
+  FormDescription,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { MaskedInput } from '@/components/ui/masked-input';
@@ -34,6 +41,7 @@ import { initials } from '@/lib/format';
 import { CEP_MASK, phoneMaskFor, phoneModify } from '@/lib/masks';
 import { UFS } from '@/lib/validation';
 import { lookupCep } from '@/lib/viacep';
+import { WHATSAPP_REMINDER_NOTICE } from '@/lib/whatsapp';
 
 const ROLE_LABEL: Record<InstitutionRole, string> = {
   establishment: 'Estabelecimento',
@@ -221,6 +229,7 @@ export function ProfileForm({
                       onBlur={field.onBlur}
                     />
                   </FormControl>
+                  <FormDescription className="text-xs">{WHATSAPP_REMINDER_NOTICE}</FormDescription>
                   <FormMessage />
                 </FormItem>
               )}
