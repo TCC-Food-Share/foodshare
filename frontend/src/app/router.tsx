@@ -19,19 +19,25 @@ import { AdminCancellationReasonsPage } from '@/features/admin/lists/admin-cance
 import { AdminCategoriesPage } from '@/features/admin/lists/admin-categories-page';
 import { AdminFoodItemsPage } from '@/features/admin/lists/admin-food-items-page';
 import { AdminMeasurementUnitsPage } from '@/features/admin/lists/admin-measurement-units-page';
-import { AdminProhibitedTermsPage } from '@/features/admin/lists/admin-prohibited-terms-page';
 import { AdminOrderDetailPage } from '@/features/admin/orders/admin-order-detail-page';
 import { ADMIN_ORDERS_PATH } from '@/features/admin/orders/admin-orders-api';
 import { AdminOrdersPage } from '@/features/admin/orders/admin-orders-page';
 import { AdminSuggestionsPage } from '@/features/admin/suggestions/admin-suggestions-page';
 import { ConfirmEmailPage } from '@/features/auth/confirm-email/confirm-email-page';
 import { ForgotPasswordPage } from '@/features/auth/forgot-password/forgot-password-page';
-import { ADMIN_HOME, INSTITUTION_ROLES } from '@/features/auth/home-path';
+import {
+  ADMIN_HOME,
+  ESTABLISHMENT_HOME,
+  FEED_PATH,
+  INSTITUTION_ROLES,
+  MY_FOODS_PATH,
+} from '@/features/auth/home-path';
 import { HomeRedirect } from '@/features/auth/home-redirect';
 import { LoginPage } from '@/features/auth/login-page';
 import { ProtectedRoute } from '@/features/auth/protected-route';
 import { RoleRoute } from '@/features/auth/role-route';
 import { SignUpPage } from '@/features/auth/sign-up/sign-up-page';
+import { EstablishmentDashboardPage } from '@/features/dashboard/establishment-dashboard-page';
 import { FeedPage } from '@/features/foods/feed-page';
 import { FoodDetailPage } from '@/features/foods/food-detail-page';
 import { MyFoodsPage } from '@/features/foods/my-foods-page';
@@ -51,7 +57,6 @@ const ADMIN_LIST_PAGES: Record<AdminSectionPath, ReactNode> = {
   '/admin/catalogo': <AdminFoodItemsPage />,
   '/admin/unidades': <AdminMeasurementUnitsPage />,
   '/admin/motivos': <AdminCancellationReasonsPage />,
-  '/admin/termos-proibidos': <AdminProhibitedTermsPage />,
   '/admin/sugestoes': <AdminSuggestionsPage />,
 };
 
@@ -81,7 +86,6 @@ export const router = createBrowserRouter([
           {
             element: <AppShell />,
             children: [
-              { path: '/feed', element: <FeedPage /> },
               {
                 path: '/alimentos/:id',
                 element: <FoodDetailPage />,
@@ -92,7 +96,8 @@ export const router = createBrowserRouter([
               {
                 element: <RoleRoute roles={['establishment']} />,
                 children: [
-                  { path: '/meus-alimentos', element: <MyFoodsPage /> },
+                  { path: ESTABLISHMENT_HOME, element: <EstablishmentDashboardPage /> },
+                  { path: MY_FOODS_PATH, element: <MyFoodsPage /> },
                   {
                     path: '/entidades',
                     element: (
@@ -105,6 +110,7 @@ export const router = createBrowserRouter([
               {
                 element: <RoleRoute roles={['beneficiary']} />,
                 children: [
+                  { path: FEED_PATH, element: <FeedPage /> },
                   {
                     path: '/estabelecimentos',
                     element: <InstitutionsPage key="establishment" kind="establishment" />,
