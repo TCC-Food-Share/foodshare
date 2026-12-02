@@ -13,6 +13,7 @@ import { COMMON_CANCELLATION_REASONS } from './seed-data/cancellation-reasons';
 import { FOOD_CATALOG } from './seed-data/food-catalog';
 import { MEASUREMENT_UNITS } from './seed-data/measurement-units';
 import { PROHIBITED_TERMS } from './seed-data/prohibited-terms';
+import { seedDemo } from './seed-demo';
 
 const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL });
 const prisma = new PrismaClient({ adapter });
@@ -68,6 +69,8 @@ async function main() {
   await seedFoodCatalog();
 
   await seedFirstAdministrator();
+
+  if (process.env.SEED_DEMO === 'true') await seedDemo(prisma);
 }
 
 async function seedFoodCatalog() {
