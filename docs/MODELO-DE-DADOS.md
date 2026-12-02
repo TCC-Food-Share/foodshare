@@ -28,7 +28,7 @@ que muda em relação ao schema do MVP.
 | `Order`                              | `order`                              | 🟡 muda                                | Entram `type`, `acceptedAt`, `quantityUpdatedAt`, `cancelledBy`                                                                                                                                                                                                                                                                                                                            |
 | `FoodCatalogItem`                    | `food_catalog_item`                  | 🆕                                     | Catálogo de alimentos (DT12)                                                                                                                                                                                                                                                                                                                                                               |
 | `MeasurementUnit`                    | `measurement_unit`                   | 🆕                                     | Unidades de medida (RF59–RF62)                                                                                                                                                                                                                                                                                                                                                             |
-| `ProhibitedTerm`                     | `prohibited_term`                    | 🆕                                     | Termos proibidos (RNF07, RF67–RF70)                                                                                                                                                                                                                                                                                                                                                        |
+| `ProhibitedTerm`                     | `prohibited_term`                    | ⛔ removido                            | Removida pela DT74 (migration `remove_prohibited_term`); a validação do RNF07 ficou só com links                                                                                                                                                                                                                                                                                           |
 | `Suggestion`                         | `suggestion`                         | 🆕                                     | Sugestões de novas opções (RF49, RF71)                                                                                                                                                                                                                                                                                                                                                     |
 | `OrderReminder`                      | `order_reminder`                     | 🆕                                     | Lembretes já enviados (RF73, RF74)                                                                                                                                                                                                                                                                                                                                                         |
 | `AuditLog`                           | `audit_log`                          | 🆕                                     | Auditoria das ações do administrador (RNF14)                                                                                                                                                                                                                                                                                                                                               |
@@ -64,11 +64,11 @@ fica no frontend, não no banco.
 
 ### `User`
 
-| Campo           | Mudança                                                                                                                                                                                                           | Motivo                                                                                                                                               |
-| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `personalPhone` | `String` → `String?` (continua `@unique`)                                                                                                                                                                         | O administrador (RF29) não informa celular. O Postgres aceita vários `NULL` numa coluna única. A obrigatoriedade para instituições fica no DTO.      |
-| `emailVerified` | `@default(true)` → `@default(false)`                                                                                                                                                                              | RN47: toda conta nasce não confirmada. O better-auth já gravava `false` no cadastro; o padrão evita conta confirmada sem querer num `create` direto. |
-| relações        | `+ categories`, `+ catalogItems`, `+ measurementUnits`, `+ prohibitedTerms` (como `administrator`); `+ suggestions` (como `requester`) e `+ reviewedSuggestions` (como `reviewer`); `+ auditLogs`; `+ accessLogs` | Relações nomeadas de cada tabela nova                                                                                                                |
+| Campo           | Mudança                                                                                                                                                                                      | Motivo                                                                                                                                               |
+| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `personalPhone` | `String` → `String?` (continua `@unique`)                                                                                                                                                    | O administrador (RF29) não informa celular. O Postgres aceita vários `NULL` numa coluna única. A obrigatoriedade para instituições fica no DTO.      |
+| `emailVerified` | `@default(true)` → `@default(false)`                                                                                                                                                         | RN47: toda conta nasce não confirmada. O better-auth já gravava `false` no cadastro; o padrão evita conta confirmada sem querer num `create` direto. |
+| relações        | `+ categories`, `+ catalogItems`, `+ measurementUnits` (como `administrator`); `+ suggestions` (como `requester`) e `+ reviewedSuggestions` (como `reviewer`); `+ auditLogs`; `+ accessLogs` | Relações nomeadas de cada tabela nova                                                                                                                |
 
 A imagem continua opcional no banco. A obrigatoriedade (RF01, RF02, RF29)
 fica no DTO.
@@ -174,7 +174,7 @@ gravam `cancelledBy = SYSTEM` (DT44).
   `lower(immutable_unaccent(<campo>))`, criado à mão na migration
   `listas_padronizadas`. Vale para `category.name`,
   `food_catalog_item.name`, `measurement_unit.name` e `abbreviation`,
-  `cancellation_reason.name` e `prohibited_term.term`.
+  `cancellation_reason.name`.
   - `immutable_unaccent` é uma função SQL `IMMUTABLE` que chama
     `unaccent` com o dicionário fixo. O `unaccent` puro não pode ir em
     índice.
@@ -224,17 +224,10 @@ Seed:
 | Pacote     | pct   | não           |
 | Dúzia      | dz    | não           |
 
-### `ProhibitedTerm` → `prohibited_term`
+### `ProhibitedTerm` → `prohibited_term` (removida)
 
-| Campo                     | Tipo                                   | Observação                                     |
-| ------------------------- | -------------------------------------- | ---------------------------------------------- |
-| `id`                      | `Int @id @default(autoincrement())`    |                                                |
-| `term`                    | `String @unique @db.VarChar(100)`      | Gravado já normalizado: minúsculo e sem acento |
-| `administratorId`         | `Int?`, FK `User`, `onDelete: SetNull` |                                                |
-| `createdAt` / `updatedAt` | padrão                                 |                                                |
-
-A validação do RNF07 normaliza o texto do usuário da mesma forma antes de
-comparar. Links e URLs são bloqueados por regex, sem depender desta tabela.
+A tabela existiu até a DT74, que tirou a lista de termos proibidos. A
+validação do RNF07 bloqueia links e URLs por regex, sem tabela.
 
 ### `Suggestion` → `suggestion`
 
@@ -415,8 +408,7 @@ nesta ordem:
 3. Categorias (as 8 do MVP).
 4. Unidades de medida (tabela acima).
 5. Motivos de cancelamento (de sistema e comuns).
-6. Termos proibidos: lista inicial curta, validada pela dupla.
-7. Catálogo de alimentos: lido de `prisma/seed-data/food-catalog.ts`, gerado
+6. Catálogo de alimentos: lido de `prisma/seed-data/food-catalog.ts`, gerado
    pela curadoria da TACO (DT12), cada item com a categoria dele.
    - Fonte: Tabela Brasileira de Composição de Alimentos (TACO), 4ª edição,
      NEPA/Unicamp, na planilha publicada pelo NEPA (597 alimentos). A
@@ -429,7 +421,7 @@ nesta ordem:
    - O seed não altera itens existentes. Por isso a migration
      `catalogo_taco_refeicao_pronta` move "Refeição pronta", do catálogo
      provisório da 1.1, de "Outros" para "Perecíveis".
-8. **Primeiro administrador**, a partir de `SEED_ADMIN_NAME`,
+7. **Primeiro administrador**, a partir de `SEED_ADMIN_NAME`,
    `SEED_ADMIN_EMAIL` e `SEED_ADMIN_PASSWORD`. É criado pelo contexto
    interno do better-auth (`internalAdapter` + `password.hash`, para o hash
    sair igual ao do login), já com `emailVerified = true` e sem enviar o

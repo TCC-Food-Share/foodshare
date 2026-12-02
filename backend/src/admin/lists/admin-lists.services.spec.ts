@@ -15,7 +15,6 @@ import {
 } from './common/admin-list.errors';
 import { AdminFoodItemsService } from './food-items/admin-food-items.service';
 import { AdminMeasurementUnitsService } from './measurement-units/admin-measurement-units.service';
-import { AdminProhibitedTermsService } from './prohibited-terms/admin-prohibited-terms.service';
 
 type Fn = (...args: unknown[]) => Promise<unknown>;
 const fn = () => jest.fn<Fn>();
@@ -43,7 +42,6 @@ describe('admin list services', () => {
     foodCatalogItem: model(),
     measurementUnit: model(),
     cancellationReason: model(),
-    prohibitedTerm: model(),
     $queryRaw: fn(),
   };
   const prisma = {
@@ -257,20 +255,6 @@ describe('admin list services', () => {
       expect(tx.cancellationReason.create).toHaveBeenCalledWith(
         expect.objectContaining({ data: expect.objectContaining({ isSystem: false }) }),
       );
-    });
-  });
-
-  describe('prohibited terms', () => {
-    const service = new AdminProhibitedTermsService(prisma, audit);
-
-    it('stores the term normalized', async () => {
-      tx.prohibitedTerm.create.mockResolvedValue({ id: 15, term: 'otario' });
-
-      await service.create(admin, { term: ' Otário ' });
-
-      expect(tx.prohibitedTerm.create).toHaveBeenCalledWith({
-        data: { term: 'otario', administratorId: 1 },
-      });
     });
   });
 });

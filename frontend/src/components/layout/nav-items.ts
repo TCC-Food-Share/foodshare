@@ -1,4 +1,5 @@
 import type { Role } from '@/features/auth/auth-context';
+import { ESTABLISHMENT_HOME, FEED_PATH, MY_FOODS_PATH } from '@/features/auth/home-path';
 import { INSTITUTION_KINDS, oppositeKindOf } from '@/features/institutions/institution-kind';
 
 export interface NavItem {
@@ -7,12 +8,14 @@ export interface NavItem {
 }
 
 export function navItemsFor(role: Role | null): NavItem[] {
-  const items: NavItem[] = [{ label: 'Feed', to: '/feed' }];
+  const items: NavItem[] = [];
 
   if (role === 'establishment') {
-    items.push({ label: 'Meus alimentos', to: '/meus-alimentos' });
+    items.push({ label: 'Início', to: ESTABLISHMENT_HOME });
+    items.push({ label: 'Meus alimentos', to: MY_FOODS_PATH });
     items.push({ label: 'Pedidos recebidos', to: '/pedidos' });
   } else if (role === 'beneficiary') {
+    items.push({ label: 'Feed', to: FEED_PATH });
     items.push({ label: 'Meus pedidos', to: '/pedidos' });
   }
 

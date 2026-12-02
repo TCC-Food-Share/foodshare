@@ -1,41 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
 
-import { containsLink, containsProhibitedTerm } from './prohibited-content';
-
-describe('containsProhibitedTerm', () => {
-  const terms = ['otario', 'merda', 'puta', 'viado', 'pessoa ruim'];
-
-  it.each([
-    'Seu OTÁRIO',
-    'otário',
-    'Que merda!',
-    '(merda)',
-    'puta',
-    'Essa pessoa ruim aqui',
-    'Pessoa   ruim',
-    'pessoa-ruim',
-  ])('blocks %s', (text) => {
-    expect(containsProhibitedTerm(text, terms)).toBe(true);
-  });
-
-  it.each([
-    'Alimento enviado, boa reputação e sem disputa',
-    'Produto desviado da rota',
-    'merdas',
-    'pessoa boa e ruim',
-    '',
-  ])('accepts %s', (text) => {
-    expect(containsProhibitedTerm(text, terms)).toBe(false);
-  });
-
-  it('ignores a term with no letters or numbers', () => {
-    expect(containsProhibitedTerm('Texto comum - sem nada', ['-', '...'])).toBe(false);
-  });
-
-  it('accepts anything when the list is empty', () => {
-    expect(containsProhibitedTerm('merda', [])).toBe(false);
-  });
-});
+import { containsLink } from './prohibited-content';
 
 describe('containsLink', () => {
   it.each([

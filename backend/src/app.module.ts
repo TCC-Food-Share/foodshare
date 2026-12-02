@@ -10,13 +10,13 @@ import { AuthModule } from './auth/auth.module';
 import { RolesModule } from './auth/roles.module';
 import { BeneficiaryEntitiesModule } from './beneficiary-entities/beneficiary-entities.module';
 import { CatalogModule } from './catalog/catalog.module';
-import { ContentModerationModule } from './content-moderation/content-moderation.module';
 import { EstablishmentsModule } from './establishments/establishments.module';
 import { FilesModule } from './files/files.module';
 import { FoodsModule } from './foods/foods.module';
 import { OrdersModule } from './orders/orders.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { RateLimitModule } from './rate-limit/rate-limit.module';
+import { StatsModule } from './stats/stats.module';
 import { SuggestionsModule } from './suggestions/suggestions.module';
 
 @Module({
@@ -27,7 +27,6 @@ import { SuggestionsModule } from './suggestions/suggestions.module';
     AccessLogModule,
     AuthModule,
     PrismaModule,
-    ContentModerationModule,
     RolesModule,
     AuditModule,
     FilesModule,
@@ -37,6 +36,7 @@ import { SuggestionsModule } from './suggestions/suggestions.module';
     OrdersModule,
     CatalogModule,
     SuggestionsModule,
+    StatsModule,
     AdminModule,
   ],
   controllers: [AppController],

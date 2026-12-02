@@ -10,7 +10,9 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { homePathFor } from '@/features/auth/home-path';
 import { useAuth } from '@/features/auth/use-auth';
+import { ThemeToggle } from '@/features/theme/theme-toggle';
 import { cn } from '@/lib/cn';
 
 export function Topbar() {
@@ -20,8 +22,12 @@ export function Topbar() {
   return (
     <header className="bg-background sticky top-0 z-40 border-b shadow-xs">
       <div className="mx-auto flex h-16 max-w-6xl items-center gap-4 px-4">
-        <NavLink to="/feed" className="flex items-center">
-          <img src={logoUrl} alt="Food Share" className="size-10 object-contain" />
+        <NavLink to={homePathFor(role)} className="flex items-center">
+          <img
+            src={logoUrl}
+            alt="Food Share"
+            className="size-10 object-contain dark:rounded-full dark:bg-white dark:p-1"
+          />
         </NavLink>
 
         <nav className="hidden flex-1 items-center gap-1 md:flex">
@@ -33,7 +39,7 @@ export function Topbar() {
                 cn(
                   'rounded-md px-3 py-2 text-sm font-medium transition-colors',
                   isActive
-                    ? 'bg-primary-foreground text-primary'
+                    ? 'bg-primary-subtle text-primary-subtle-foreground'
                     : 'hover:bg-accent hover:text-accent-foreground text-muted-foreground',
                 )
               }
@@ -59,6 +65,7 @@ export function Topbar() {
               ))}
             </DropdownMenuContent>
           </DropdownMenu>
+          <ThemeToggle />
           <UserMenu />
         </div>
       </div>

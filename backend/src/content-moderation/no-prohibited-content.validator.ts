@@ -1,4 +1,3 @@
-import { Injectable } from '@nestjs/common';
 import {
   registerDecorator,
   type ValidationArguments,
@@ -7,24 +6,14 @@ import {
   type ValidatorConstraintInterface,
 } from 'class-validator';
 
-import { PrismaService } from '../prisma/prisma.service';
-import { containsLink, containsProhibitedTerm } from './prohibited-content';
+import { containsLink } from './prohibited-content';
 
 export const NO_PROHIBITED_CONTENT = 'noProhibitedContent';
 
-@Injectable()
-@ValidatorConstraint({ name: NO_PROHIBITED_CONTENT, async: true })
+@ValidatorConstraint({ name: NO_PROHIBITED_CONTENT })
 export class NoProhibitedContentConstraint implements ValidatorConstraintInterface {
-  constructor(private readonly prisma: PrismaService) {}
-
-  async validate(value: unknown): Promise<boolean> {
-    if (typeof value !== 'string') return true;
-    if (containsLink(value)) return false;
-    const rows = await this.prisma.prohibitedTerm.findMany({ select: { term: true } });
-    return !containsProhibitedTerm(
-      value,
-      rows.map((row) => row.term),
-    );
+  validate(value: unknown): boolean {
+    return typeof value !== 'string' || !containsLink(value);
   }
 
   defaultMessage(args: ValidationArguments): string {

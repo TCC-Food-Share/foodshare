@@ -16,6 +16,7 @@ import {
   ApiBadRequestResponse,
   ApiConflictResponse,
   ApiCreatedResponse,
+  ApiForbiddenResponse,
   ApiNoContentResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
@@ -63,7 +64,7 @@ export class FoodsController {
   @ApiCreatedResponse({ description: 'Alimento cadastrado com sucesso.', type: FoodResponseDto })
   @ApiBadRequestResponse({
     description:
-      'Dados inválidos, termo proibido ou link em texto livre (`code: PROHIBITED_CONTENT`, ' +
+      'Dados inválidos, link em texto livre (`code: PROHIBITED_CONTENT`, ' +
       'com `fields`), item do catálogo ou unidade inexistentes (`code: INVALID_CATALOG_ITEM`, ' +
       '`INVALID_MEASUREMENT_UNIT`), quantidade fracionada em unidade sem fração ' +
       '(`FRACTION_NOT_ALLOWED`), "Somente parcial" sem pedido parcial possível ' +
@@ -81,6 +82,7 @@ export class FoodsController {
   }
 
   @Get()
+  @RequireRoles(ROLE.BENEFICIARY_ENTITY)
   @ApiOperation({
     summary: 'Listagem e busca de alimentos',
     description:
@@ -89,7 +91,8 @@ export class FoodsController {
       'Aceita filtros opcionais de busca: `name` e `city` casam por trecho ignorando ' +
       'caixa e acento, `categoryId` filtra pela categoria, `state` pela UF do estabelecimento ' +
       'de origem e `establishmentId` pelo estabelecimento (perfil público, RF13); filtros ' +
-      'informados combinam por E. Requer usuário autenticado.',
+      'informados combinam por E. Restrita à Entidade Beneficiária: o estabelecimento não vê o ' +
+      'feed (DT71).',
   })
   @ApiOkResponse({
     description: 'Página de alimentos disponíveis.',
@@ -97,6 +100,7 @@ export class FoodsController {
   })
   @ApiBadRequestResponse({ description: 'Parâmetro de busca ou de paginação inválido.' })
   @ApiUnauthorizedResponse({ description: 'Requisição sem sessão autenticada válida.' })
+  @ApiForbiddenResponse({ description: 'Usuário autenticado sem o papel Entidade Beneficiária.' })
   list(@Query() query: ListFoodsQueryDto): Promise<PaginatedFoodsResponseDto> {
     return this.foodsService.list(query);
   }

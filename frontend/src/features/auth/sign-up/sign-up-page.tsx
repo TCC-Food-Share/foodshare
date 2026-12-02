@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Form } from '@/components/ui/form';
 import { AuthLayout } from '@/features/auth/auth-layout';
 import type { ConfirmEmailState } from '@/features/auth/confirm-email/confirm-email-page';
+import { homePathFor } from '@/features/auth/home-path';
 import { FullPageSpinner } from '@/features/auth/protected-route';
 import { AddressStep } from '@/features/auth/sign-up/address-step';
 import { InstitutionalStep } from '@/features/auth/sign-up/institutional-step';
@@ -86,7 +87,7 @@ function parseProfileType(value: string | null): SignUpInput['profileType'] | un
 }
 
 export function SignUpPage() {
-  const { status } = useAuth();
+  const { status, role } = useAuth();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const [step, setStep] = useState(0);
@@ -121,7 +122,7 @@ export function SignUpPage() {
   });
 
   if (status === 'loading') return <FullPageSpinner />;
-  if (status === 'authenticated') return <Navigate to="/feed" replace />;
+  if (status === 'authenticated') return <Navigate to={homePathFor(role)} replace />;
 
   const dupPersonal = serverError?.kind === 'dup-fields' && serverError.fields.includes('personal');
   const submitting = form.formState.isSubmitting;

@@ -1,19 +1,14 @@
-import { beforeAll, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { describe, expect, it } from '@jest/globals';
 import { BadRequestException } from '@nestjs/common';
-import { Test } from '@nestjs/testing';
-import { useContainer } from 'class-validator';
 
 import { UpdateBeneficiaryEntityDto } from '../../beneficiary-entities/dto/update-beneficiary-entity.dto';
 import { AppValidationPipe } from '../../common/app-validation.pipe';
-import { NoProhibitedContentConstraint } from '../../content-moderation/no-prohibited-content.validator';
-import { PrismaService } from '../../prisma/prisma.service';
 import { UpdateEstablishmentDto } from './update-establishment.dto';
 
 describe.each([
   ['UpdateEstablishmentDto', UpdateEstablishmentDto],
   ['UpdateBeneficiaryEntityDto', UpdateBeneficiaryEntityDto],
 ])('%s', (_name, metatype) => {
-  const findMany = jest.fn<() => Promise<{ term: string }[]>>();
   const pipe = new AppValidationPipe({
     whitelist: true,
     forbidNonWhitelisted: true,
@@ -29,21 +24,6 @@ describe.each([
     expect(error).toBeInstanceOf(BadRequestException);
     return error as BadRequestException;
   };
-
-  beforeAll(async () => {
-    const moduleRef = await Test.createTestingModule({
-      providers: [
-        NoProhibitedContentConstraint,
-        { provide: PrismaService, useValue: { prohibitedTerm: { findMany } } },
-      ],
-    }).compile();
-    useContainer(moduleRef, { fallbackOnErrors: true });
-  });
-
-  beforeEach(() => {
-    findMany.mockReset();
-    findMany.mockResolvedValue([{ term: 'merda' }]);
-  });
 
   it('accepts and trims the trade name and the responsible name', async () => {
     await expect(run({ tradeName: '  Good Taste ', name: ' Ana Lima ' })).resolves.toMatchObject({
@@ -86,7 +66,7 @@ describe.each([
     });
   });
 
-  it.each(['Que merda', 'meusite.com.br'])(
+  it.each(['meusite.com.br', 'www.exemplo.com'])(
     'rejects %j in the trade name as prohibited content',
     async (tradeName) => {
       const error = await failure({ tradeName });
@@ -98,6 +78,6 @@ describe.each([
   );
 
   it('does not check the responsible name for prohibited content', async () => {
-    await expect(run({ name: 'Merda Silva' })).resolves.toMatchObject({ name: 'Merda Silva' });
+    await expect(run({ name: 'Ana site.com' })).resolves.toMatchObject({ name: 'Ana site.com' });
   });
 });
