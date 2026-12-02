@@ -1,4 +1,4 @@
-import { LogOutIcon, MenuIcon } from 'lucide-react';
+import { LayoutDashboardIcon, LogOutIcon, MenuIcon } from 'lucide-react';
 import { useState } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 
@@ -15,13 +15,18 @@ import {
 import { ADMIN_NAV_GROUPS } from '@/features/admin/admin-nav-items';
 import { ADMIN_HOME } from '@/features/auth/home-path';
 import { useAuth } from '@/features/auth/use-auth';
+import { ThemeToggle } from '@/features/theme/theme-toggle';
 import { cn } from '@/lib/cn';
 import { initials } from '@/lib/format';
 
 function Brand() {
   return (
     <NavLink to={ADMIN_HOME} className="flex items-center gap-3">
-      <img src={logoUrl} alt="" className="size-9 object-contain" />
+      <img
+        src={logoUrl}
+        alt=""
+        className="size-9 object-contain dark:rounded-full dark:bg-white dark:p-1"
+      />
       <div className="flex flex-col leading-tight">
         <span className="font-semibold">Food Share</span>
         <span className="text-muted-foreground text-xs">Painel Admin</span>
@@ -30,28 +35,28 @@ function Brand() {
   );
 }
 
+const navLinkClass = ({ isActive }: { isActive: boolean }) =>
+  cn(
+    'flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors',
+    isActive
+      ? 'bg-primary-subtle text-primary-subtle-foreground font-semibold'
+      : 'hover:bg-accent hover:text-accent-foreground text-muted-foreground',
+  );
+
 function AdminNav({ onNavigate }: { onNavigate?: () => void }) {
   return (
     <nav aria-label="Painel administrativo" className="flex flex-col gap-6">
+      <NavLink to={ADMIN_HOME} end onClick={onNavigate} className={navLinkClass}>
+        <LayoutDashboardIcon className="size-4 shrink-0" />
+        Visão geral
+      </NavLink>
       {ADMIN_NAV_GROUPS.map((group) => (
         <div key={group.label} className="flex flex-col gap-1">
           <span className="text-muted-foreground px-3 pb-1 text-xs font-medium tracking-wide uppercase">
             {group.label}
           </span>
           {group.items.map((item) => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              onClick={onNavigate}
-              className={({ isActive }) =>
-                cn(
-                  'flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors',
-                  isActive
-                    ? 'bg-primary-foreground text-primary font-semibold'
-                    : 'hover:bg-accent hover:text-accent-foreground text-muted-foreground',
-                )
-              }
-            >
+            <NavLink key={item.to} to={item.to} onClick={onNavigate} className={navLinkClass}>
               <item.icon className="size-4 shrink-0" />
               {item.label}
             </NavLink>
@@ -84,10 +89,11 @@ function AccountFooter() {
           </div>
         </>
       )}
+      <ThemeToggle className="ml-auto size-8" />
       <Button
         variant="ghost"
         size="icon"
-        className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive ml-auto size-8 shrink-0"
+        className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive size-8 shrink-0"
         aria-label="Sair"
         title="Sair"
         onClick={() => void handleSignOut()}
