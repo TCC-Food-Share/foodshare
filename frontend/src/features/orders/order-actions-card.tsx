@@ -1,4 +1,4 @@
-import { TriangleAlertIcon } from 'lucide-react';
+import { CircleXIcon, TriangleAlertIcon } from 'lucide-react';
 import { useRef, useState } from 'react';
 
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -98,7 +98,7 @@ export function OrderActionsCard({ order, role, onNotFound }: OrderActionsCardPr
         </Alert>
       )}
 
-      {hasActions && (
+      {actions.length > 0 && (
         <div className="flex flex-col gap-2">
           {actions.map((item) => (
             <Button
@@ -115,17 +115,35 @@ export function OrderActionsCard({ order, role, onNotFound }: OrderActionsCardPr
               {ORDER_ACTIONS[item].label}
             </Button>
           ))}
-          {canCancel && (
-            <Button
-              variant="ghost"
-              className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-              onClick={(event) => openCancelDialog(event.currentTarget)}
-            >
-              Cancelar pedido
-            </Button>
-          )}
         </div>
       )}
+
+      {canCancel &&
+        (actions.length > 0 ? (
+          <div className="border-border flex flex-col items-start gap-2 border-t pt-4 sm:flex-row sm:items-center sm:justify-between">
+            <span className="text-muted-foreground text-xs">
+              Precisa encerrar o pedido? O cancelamento pede um motivo.
+            </span>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive -ml-2 sm:ml-0"
+              onClick={(event) => openCancelDialog(event.currentTarget)}
+            >
+              <CircleXIcon />
+              Cancelar pedido
+            </Button>
+          </div>
+        ) : (
+          <Button
+            variant="outline"
+            className="text-destructive border-destructive/40 hover:bg-destructive/10 hover:text-destructive"
+            onClick={(event) => openCancelDialog(event.currentTarget)}
+          >
+            <CircleXIcon />
+            Cancelar pedido
+          </Button>
+        ))}
 
       <OrderActionDialog
         order={order}
