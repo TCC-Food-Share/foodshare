@@ -15,8 +15,10 @@ import { AuditService } from '../../audit/audit.service';
 import { AdminController } from '../../auth/admin-controller.decorator';
 import { JobsService } from '../../jobs/jobs.service';
 import { OrderRemindersService } from '../../jobs/order-reminders.service';
+import { TestVerificationEmailService } from '../../mail/test-verification-email.service';
 import { PrismaService } from '../../prisma/prisma.service';
 import { RunJobResponseDto } from './dto/run-job-response.dto';
+import { TestEmailDto, TestEmailResponseDto } from './dto/test-email.dto';
 import { TestReminderDto, TestReminderResponseDto } from './dto/test-reminder.dto';
 
 @AdminController('jobs')
@@ -26,7 +28,53 @@ export class AdminJobsController {
     private readonly auditService: AuditService,
     private readonly prisma: PrismaService,
     private readonly orderReminders: OrderRemindersService,
+    private readonly testEmail: TestVerificationEmailService,
   ) {}
+
+  @Post('emails/test')
+  @HttpCode(200)
+  @ApiOperation({
+    summary: 'Disparo manual do e-mail de confirmação',
+    description:
+      'Envia pelo Resend o e-mail de confirmação de cadastro (RF75), com o mesmo modelo e ' +
+      'remetente do envio real, para o endereço informado. O código é fictício e fixo ' +
+      '(`482915`) e não confirma nenhuma conta; o destinatário não precisa estar cadastrado. ' +
+      'Serve para conferir visual e entrega. Cada disparo gasta um e-mail da cota do Resend. ' +
+      'O disparo é registrado na auditoria (`job.test_email`). Restrita a administradores.',
+  })
+  @ApiOkResponse({ description: 'O Resend aceitou o e-mail.', type: TestEmailResponseDto })
+  @ApiBadRequestResponse({ description: 'E-mail inválido.' })
+  @ApiConflictResponse({
+    description:
+      'Envio de e-mail desligado: `RESEND_API_KEY` ou `EMAIL_FROM` vazio ' +
+      '(`code: EMAIL_DISABLED`).',
+  })
+  @ApiBadGatewayResponse({
+    description: 'O Resend recusou o e-mail ou estava inacessível (`code: EMAIL_DELIVERY_FAILED`).',
+  })
+  @ApiUnauthorizedResponse({ description: 'Requisição sem sessão autenticada válida.' })
+  async testEmailSend(
+    @Session() session: UserSession,
+    @Body() dto: TestEmailDto,
+  ): Promise<TestEmailResponseDto> {
+    const result = await this.testEmail.send(dto.email);
+
+    await this.prisma.$transaction((tx) =>
+      this.auditService.record(tx, {
+        administrator: {
+          id: Number(session.user.id),
+          name: session.user.name,
+          email: session.user.email,
+        },
+        action: 'job.test_email',
+        entityType: 'Job',
+        entityId: 'email-verification',
+        details: { type: 'email-verification' },
+      }),
+    );
+
+    return result;
+  }
 
   @Post('reminders/test')
   @HttpCode(200)

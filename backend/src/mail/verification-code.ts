@@ -155,6 +155,40 @@ function resendClient(apiKey: string): EmailClient {
   return { send: (message) => resend.emails.send(message) };
 }
 
+export interface MailSetup {
+  client?: EmailClient;
+  fromAddress?: string;
+  isProduction: boolean;
+  logger: Pick<Logger, 'error' | 'warn'>;
+  logoUrl?: string;
+}
+
+export function mailSetup(options: VerificationCodeSenderOptions = {}): MailSetup {
+  const apiKey = options.apiKey ?? process.env.RESEND_API_KEY?.trim();
+  return {
+    client: options.client ?? (apiKey ? resendClient(apiKey) : undefined),
+    fromAddress: options.fromAddress ?? process.env.EMAIL_FROM?.trim(),
+    isProduction: options.isProduction ?? process.env.NODE_ENV === 'production',
+    logger: options.logger ?? new Logger('VerificationCode'),
+    logoUrl: emailLogoUrl(options.frontendUrl ?? process.env.FRONTEND_URL),
+  };
+}
+
+export async function sendVerificationEmail(
+  client: EmailClient,
+  fromAddress: string,
+  logoUrl: string | undefined,
+  message: { to: string; type: VerificationCodeType; otp: string },
+): Promise<{ subject: string; error: { message: string } | null }> {
+  const email = buildVerificationEmail(message.type, message.otp, logoUrl);
+  const { error } = await client.send({
+    from: `${SENDER_NAME} <${fromAddress}>`,
+    to: message.to,
+    ...email,
+  });
+  return { subject: email.subject, error };
+}
+
 /**
  * `sendVerificationOTP` do plugin `emailOTP`. Responde na hora e entrega o
  * e-mail em segundo plano, para que a resposta tenha o mesmo tempo para conta
@@ -164,12 +198,7 @@ export function createVerificationCodeSender(
   prisma: UserLookup,
   options: VerificationCodeSenderOptions = {},
 ) {
-  const apiKey = options.apiKey ?? process.env.RESEND_API_KEY?.trim();
-  const fromAddress = options.fromAddress ?? process.env.EMAIL_FROM?.trim();
-  const isProduction = options.isProduction ?? process.env.NODE_ENV === 'production';
-  const logger = options.logger ?? new Logger('VerificationCode');
-  const client = options.client ?? (apiKey ? resendClient(apiKey) : undefined);
-  const logoUrl = emailLogoUrl(options.frontendUrl ?? process.env.FRONTEND_URL);
+  const { client, fromAddress, isProduction, logger, logoUrl } = mailSetup(options);
 
   async function deliver(email: string, otp: string, type: VerificationCodeType): Promise<void> {
     const user = await prisma.user.findUnique({ where: { email }, select: { deleted: true } });
@@ -184,10 +213,10 @@ export function createVerificationCodeSender(
       return;
     }
 
-    const { error } = await client.send({
-      from: `${SENDER_NAME} <${fromAddress}>`,
+    const { error } = await sendVerificationEmail(client, fromAddress, logoUrl, {
       to: email,
-      ...buildVerificationEmail(type, otp, logoUrl),
+      type,
+      otp,
     });
     if (error) {
       logger.error(`Email not sent (${type}): ${error.message}`);

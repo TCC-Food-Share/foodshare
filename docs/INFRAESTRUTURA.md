@@ -107,6 +107,11 @@ O front e a API ficam em subdomínios distintos do mesmo site
   logo e "Food Share"). O logo é carregado de
   `FRONTEND_URL/email/logo-foodshare.png` (arquivo em
   `frontend/public/email/`); sem `FRONTEND_URL`, o cabeçalho sai só com o nome.
+- Para conferir visual e entrega, o administrador usa
+  `POST /admin/jobs/emails/test` com `{ "email": "..." }`. Envia o e-mail de
+  confirmação com o mesmo modelo e remetente, código fictício fixo (`482915`),
+  para qualquer endereço, cadastrado ou não. Gasta um e-mail da cota e fica na
+  auditoria como `job.test_email`.
 - **Dev sem `RESEND_API_KEY`:** fora de produção, o código aparece no log do
   backend (`warn`) e nada é enviado. Em produção sem chave, só log de erro.
 - **IP atrás do Traefik:** o limite de 1 pedido de código a cada 10 minutos
