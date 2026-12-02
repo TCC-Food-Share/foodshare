@@ -103,6 +103,10 @@ O front e a API ficam em subdomínios distintos do mesmo site
 - O envio é disparado sem `await` dentro do `sendVerificationOTP` do
   better-auth (`backend/src/mail/verification-code.ts`). Falha de envio gera
   log de erro, sem o código.
+- O HTML segue a identidade do app (azul `#1d4ed8`, cabeçalho em gradiente,
+  logo e "Food Share"). O logo é carregado de
+  `FRONTEND_URL/email/logo-foodshare.png` (arquivo em
+  `frontend/public/email/`); sem `FRONTEND_URL`, o cabeçalho sai só com o nome.
 - **Dev sem `RESEND_API_KEY`:** fora de produção, o código aparece no log do
   backend (`warn`) e nada é enviado. Em produção sem chave, só log de erro.
 - **IP atrás do Traefik:** o limite de 1 pedido de código a cada 10 minutos

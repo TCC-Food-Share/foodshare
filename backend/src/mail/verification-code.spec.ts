@@ -1,6 +1,11 @@
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 
-import { createVerificationCodeSender, type EmailClient } from './verification-code';
+import {
+  buildVerificationEmail,
+  createVerificationCodeSender,
+  type EmailClient,
+  emailLogoUrl,
+} from './verification-code';
 
 const flush = () => new Promise((resolve) => setImmediate(resolve));
 
@@ -15,6 +20,7 @@ describe('createVerificationCodeSender', () => {
       apiKey: 're_test',
       fromAddress: 'nao-responda@foodshare.com.br',
       isProduction: true,
+      frontendUrl: 'https://app.foodshare.com.br/',
       client: { send },
       logger,
       ...overrides,
@@ -144,5 +150,33 @@ describe('createVerificationCodeSender', () => {
     expect(send).not.toHaveBeenCalled();
     expect(logger.warn).not.toHaveBeenCalled();
     expect(String(logger.error.mock.calls[0][0])).not.toContain('123456');
+  });
+
+  it('usa o logo publicado no frontend', async () => {
+    await sender()({ email: 'a@a.com', otp: '123456', type: 'email-verification' });
+    await flush();
+
+    expect(send.mock.calls[0][0].html).toContain(
+      'src="https://app.foodshare.com.br/email/logo-foodshare.png"',
+    );
+  });
+});
+
+describe('buildVerificationEmail', () => {
+  it('traz título, código, validade e assinatura no HTML e no texto', () => {
+    const email = buildVerificationEmail('email-verification', '654321');
+
+    for (const body of [email.html, email.text]) {
+      expect(body).toContain('Confirme seu e-mail');
+      expect(body).toContain('654321');
+      expect(body).toContain('O código vale por 10 minutos.');
+      expect(body).toContain('Equipe Food Share');
+    }
+  });
+
+  it('sem FRONTEND_URL, monta o cabeçalho sem imagem', () => {
+    expect(buildVerificationEmail('forget-password', '123456').html).not.toContain('<img');
+    expect(emailLogoUrl(undefined)).toBeUndefined();
+    expect(emailLogoUrl('  ')).toBeUndefined();
   });
 });
