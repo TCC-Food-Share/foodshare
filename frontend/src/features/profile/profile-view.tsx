@@ -16,7 +16,7 @@ import { cn } from '@/lib/cn';
 
 const ROLE_LABEL: Record<InstitutionRole, string> = {
   establishment: 'Estabelecimento',
-  beneficiary: 'Entidade beneficiária',
+  beneficiary: 'Entidade',
 };
 
 function Field({ label, value, locked }: { label: string; value: string; locked?: boolean }) {
@@ -53,7 +53,7 @@ export function ProfileView({
           <div className="flex flex-1 flex-col gap-1">
             <div className="flex items-center gap-2">
               <span className="text-lg font-semibold">{data.companyName}</span>
-              <span className="bg-primary-foreground text-primary rounded-full px-2 py-0.5 text-xs font-medium">
+              <span className="bg-primary-subtle text-primary-subtle-foreground rounded-full px-2 py-0.5 text-xs font-medium">
                 {ROLE_LABEL[role]}
               </span>
             </div>
