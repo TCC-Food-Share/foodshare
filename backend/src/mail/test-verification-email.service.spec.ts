@@ -13,7 +13,6 @@ describe('TestVerificationEmailService', () => {
   const service = (overrides: ConstructorParameters<typeof TestVerificationEmailService>[0] = {}) =>
     new TestVerificationEmailService({
       fromAddress: 'nao-responda@foodshare.com.br',
-      frontendUrl: 'https://app.foodshare.com.br',
       client: { send },
       logger,
       ...overrides,
@@ -36,7 +35,8 @@ describe('TestVerificationEmailService', () => {
     expect(message.from).toBe('Food Share <nao-responda@foodshare.com.br>');
     expect(message.to).toBe('ana@example.com');
     expect(message.html).toContain(TEST_VERIFICATION_CODE);
-    expect(message.html).toContain('https://app.foodshare.com.br/email/logo-foodshare.png');
+    expect(message.html).toContain('src="cid:logo-foodshare"');
+    expect(message.attachments[0].contentId).toBe('logo-foodshare');
   });
 
   it('responde EMAIL_DISABLED sem cliente do Resend', async () => {

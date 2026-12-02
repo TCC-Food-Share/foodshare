@@ -1,6 +1,8 @@
 import { Logger } from '@nestjs/common';
 import { Resend } from 'resend';
 
+import { EMAIL_LOGO_PNG_BASE64 } from './email-logo';
+
 export type VerificationCodeType = 'forget-password' | 'email-verification';
 
 interface UserLookup {
@@ -18,6 +20,14 @@ interface EmailMessage {
   subject: string;
   text: string;
   html: string;
+  attachments: EmailAttachment[];
+}
+
+interface EmailAttachment {
+  content: string;
+  filename: string;
+  contentType: string;
+  contentId: string;
 }
 
 export interface EmailClient {
@@ -28,7 +38,6 @@ export interface VerificationCodeSenderOptions {
   apiKey?: string;
   fromAddress?: string;
   isProduction?: boolean;
-  frontendUrl?: string;
   client?: EmailClient;
   logger?: Pick<Logger, 'error' | 'warn'>;
 }
@@ -78,15 +87,17 @@ function isVerificationCodeType(type: string): type is VerificationCodeType {
   return type === 'forget-password' || type === 'email-verification';
 }
 
-export function emailLogoUrl(frontendUrl: string | undefined): string | undefined {
-  const base = frontendUrl?.trim().replace(/\/+$/, '');
-  return base ? `${base}/email/logo-foodshare.png` : undefined;
-}
+const LOGO_CONTENT_ID = 'logo-foodshare';
 
-function brandHeader(logoUrl: string | undefined): string {
-  const logo = logoUrl
-    ? `<td style="padding-right: 12px; vertical-align: middle"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td width="44" height="44" align="center" valign="middle" style="width: 44px; height: 44px; background-color: #ffffff; border-radius: 22px"><img src="${logoUrl}" width="34" height="34" alt="" style="display: block; width: 34px; height: 34px; border: 0"></td></tr></table></td>`
-    : '';
+const LOGO_ATTACHMENT: EmailAttachment = {
+  content: EMAIL_LOGO_PNG_BASE64,
+  filename: 'logo-foodshare.png',
+  contentType: 'image/png',
+  contentId: LOGO_CONTENT_ID,
+};
+
+function brandHeader(): string {
+  const logo = `<td style="padding-right: 12px; vertical-align: middle"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td width="44" height="44" align="center" valign="middle" style="width: 44px; height: 44px; background-color: #ffffff; border-radius: 22px"><img src="cid:${LOGO_CONTENT_ID}" width="34" height="34" alt="" style="display: block; width: 34px; height: 34px; border: 0"></td></tr></table></td>`;
   return [
     `<tr><td bgcolor="${COLOR.primary}" style="background-color: ${COLOR.primary}; background-image: linear-gradient(180deg, ${COLOR.primary}, ${COLOR.primaryDark}); padding: 28px 32px; border-radius: 12px 12px 0 0">`,
     '<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>',
@@ -101,8 +112,7 @@ function brandHeader(logoUrl: string | undefined): string {
 export function buildVerificationEmail(
   type: VerificationCodeType,
   otp: string,
-  logoUrl?: string,
-): Pick<EmailMessage, 'subject' | 'text' | 'html'> {
+): Pick<EmailMessage, 'subject' | 'text' | 'html' | 'attachments'> {
   const { subject, heading, intro, ignoreNote } = TEMPLATES[type];
 
   const text = [
@@ -126,7 +136,7 @@ export function buildVerificationEmail(
     `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${COLOR.page}" style="background-color: ${COLOR.page}">`,
     '<tr><td align="center" style="padding: 32px 16px">',
     '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width: 560px">',
-    brandHeader(logoUrl),
+    brandHeader(),
     `<tr><td bgcolor="${COLOR.card}" style="background-color: ${COLOR.card}; padding: 36px 32px 32px; border: 1px solid ${COLOR.border}; border-top: 0; border-radius: 0 0 12px 12px; font-family: ${FONT}; color: ${COLOR.text}">`,
     `<h1 style="margin: 0 0 12px; font-size: 24px; line-height: 1.3; font-weight: 700; letter-spacing: -0.3px; color: ${COLOR.text}">${heading}</h1>`,
     `<p style="margin: 0 0 28px; font-size: 16px; line-height: 1.6; color: ${COLOR.text}">${intro}</p>`,
@@ -147,7 +157,7 @@ export function buildVerificationEmail(
     '</body></html>',
   ].join('');
 
-  return { subject, text, html };
+  return { subject, text, html, attachments: [LOGO_ATTACHMENT] };
 }
 
 function resendClient(apiKey: string): EmailClient {
@@ -160,7 +170,6 @@ export interface MailSetup {
   fromAddress?: string;
   isProduction: boolean;
   logger: Pick<Logger, 'error' | 'warn'>;
-  logoUrl?: string;
 }
 
 export function mailSetup(options: VerificationCodeSenderOptions = {}): MailSetup {
@@ -170,17 +179,15 @@ export function mailSetup(options: VerificationCodeSenderOptions = {}): MailSetu
     fromAddress: options.fromAddress ?? process.env.EMAIL_FROM?.trim(),
     isProduction: options.isProduction ?? process.env.NODE_ENV === 'production',
     logger: options.logger ?? new Logger('VerificationCode'),
-    logoUrl: emailLogoUrl(options.frontendUrl ?? process.env.FRONTEND_URL),
   };
 }
 
 export async function sendVerificationEmail(
   client: EmailClient,
   fromAddress: string,
-  logoUrl: string | undefined,
   message: { to: string; type: VerificationCodeType; otp: string },
 ): Promise<{ subject: string; error: { message: string } | null }> {
-  const email = buildVerificationEmail(message.type, message.otp, logoUrl);
+  const email = buildVerificationEmail(message.type, message.otp);
   const { error } = await client.send({
     from: `${SENDER_NAME} <${fromAddress}>`,
     to: message.to,
@@ -198,7 +205,7 @@ export function createVerificationCodeSender(
   prisma: UserLookup,
   options: VerificationCodeSenderOptions = {},
 ) {
-  const { client, fromAddress, isProduction, logger, logoUrl } = mailSetup(options);
+  const { client, fromAddress, isProduction, logger } = mailSetup(options);
 
   async function deliver(email: string, otp: string, type: VerificationCodeType): Promise<void> {
     const user = await prisma.user.findUnique({ where: { email }, select: { deleted: true } });
@@ -213,7 +220,7 @@ export function createVerificationCodeSender(
       return;
     }
 
-    const { error } = await sendVerificationEmail(client, fromAddress, logoUrl, {
+    const { error } = await sendVerificationEmail(client, fromAddress, {
       to: email,
       type,
       otp,

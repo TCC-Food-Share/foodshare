@@ -104,9 +104,10 @@ O front e a API ficam em subdomínios distintos do mesmo site
   better-auth (`backend/src/mail/verification-code.ts`). Falha de envio gera
   log de erro, sem o código.
 - O HTML segue a identidade do app (azul `#1d4ed8`, cabeçalho em gradiente,
-  logo e "Food Share"). O logo é carregado de
-  `FRONTEND_URL/email/logo-foodshare.png` (arquivo em
-  `frontend/public/email/`); sem `FRONTEND_URL`, o cabeçalho sai só com o nome.
+  logo e "Food Share"). O logo vai embutido no próprio e-mail, como anexo
+  inline (CID) do Resend: um PNG de 88×88 em base64 em
+  `backend/src/mail/email-logo.ts`. Não depende de `FRONTEND_URL` nem de deploy
+  do frontend.
 - Para conferir visual e entrega, o administrador usa
   `POST /admin/jobs/emails/test` com `{ "email": "..." }`. Envia o e-mail de
   confirmação com o mesmo modelo e remetente, código fictício fixo (`482915`),

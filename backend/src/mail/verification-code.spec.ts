@@ -4,7 +4,6 @@ import {
   buildVerificationEmail,
   createVerificationCodeSender,
   type EmailClient,
-  emailLogoUrl,
 } from './verification-code';
 
 const flush = () => new Promise((resolve) => setImmediate(resolve));
@@ -20,7 +19,6 @@ describe('createVerificationCodeSender', () => {
       apiKey: 're_test',
       fromAddress: 'nao-responda@foodshare.com.br',
       isProduction: true,
-      frontendUrl: 'https://app.foodshare.com.br/',
       client: { send },
       logger,
       ...overrides,
@@ -152,13 +150,19 @@ describe('createVerificationCodeSender', () => {
     expect(String(logger.error.mock.calls[0][0])).not.toContain('123456');
   });
 
-  it('usa o logo publicado no frontend', async () => {
+  it('envia o logo embutido como anexo inline', async () => {
     await sender()({ email: 'a@a.com', otp: '123456', type: 'email-verification' });
     await flush();
 
-    expect(send.mock.calls[0][0].html).toContain(
-      'src="https://app.foodshare.com.br/email/logo-foodshare.png"',
-    );
+    const message = send.mock.calls[0][0];
+    expect(message.html).toContain('src="cid:logo-foodshare"');
+    expect(message.attachments).toEqual([
+      expect.objectContaining({
+        filename: 'logo-foodshare.png',
+        contentType: 'image/png',
+        contentId: 'logo-foodshare',
+      }),
+    ]);
   });
 });
 
@@ -174,9 +178,12 @@ describe('buildVerificationEmail', () => {
     }
   });
 
-  it('sem FRONTEND_URL, monta o cabeçalho sem imagem', () => {
-    expect(buildVerificationEmail('forget-password', '123456').html).not.toContain('<img');
-    expect(emailLogoUrl(undefined)).toBeUndefined();
-    expect(emailLogoUrl('  ')).toBeUndefined();
+  it('embute um PNG válido do logo, sem depender de URL externa', () => {
+    const { html, attachments } = buildVerificationEmail('forget-password', '123456');
+    const png = Buffer.from(attachments[0].content, 'base64');
+
+    expect(png.subarray(1, 4).toString()).toBe('PNG');
+    expect(png.length).toBeLessThan(20 * 1024);
+    expect(html).not.toMatch(/src="https?:/);
   });
 });

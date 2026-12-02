@@ -26,12 +26,12 @@ export class TestVerificationEmailService {
   ) {}
 
   async send(email: string): Promise<TestVerificationEmailResult> {
-    const { client, fromAddress, logger, logoUrl } = mailSetup(this.options);
+    const { client, fromAddress, logger } = mailSetup(this.options);
     if (!client || !fromAddress) throw emailDisabled();
 
     let failure: string;
     try {
-      const { subject, error } = await sendVerificationEmail(client, fromAddress, logoUrl, {
+      const { subject, error } = await sendVerificationEmail(client, fromAddress, {
         to: email,
         type: 'email-verification',
         otp: TEST_VERIFICATION_CODE,
