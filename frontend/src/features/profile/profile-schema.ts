@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { imageFileSchema } from '@/features/files/image-rules';
 import type { ProfileResponse } from '@/features/profile/profile-api';
 import { PHONE_REGEX, POSTAL_CODE_REGEX, UF_REGEX } from '@/lib/validation';
 
@@ -13,10 +14,16 @@ const phoneField = (required: string) =>
   z.string().min(1, required).regex(PHONE_REGEX, 'Telefone inválido.');
 
 export const profileSchema = z.object({
+  tradeName: z.string().max(200, 'Use no máximo 200 caracteres.'),
+  name: z
+    .string()
+    .trim()
+    .min(1, 'Informe o nome do responsável.')
+    .max(200, 'Use no máximo 200 caracteres.'),
   personalPhone: phoneField('Informe o celular pessoal.'),
   institutionalPhone: phoneField('Informe o celular institucional.'),
   institutionalEmail: emailField('Informe o e-mail institucional.'),
-  image: z.string().max(500).optional().or(z.literal('')),
+  image: imageFileSchema.nullable(),
   description: z.string().min(1, 'Escreva uma descrição.').max(2000),
 
   postalCode: z.string().min(1, 'Informe o CEP.').regex(POSTAL_CODE_REGEX, 'CEP inválido.'),
@@ -31,10 +38,12 @@ export type ProfileFormInput = z.infer<typeof profileSchema>;
 
 export function mapResponseToFormValues(data: ProfileResponse): ProfileFormInput {
   return {
+    tradeName: data.tradeName ?? '',
+    name: data.user.name,
     personalPhone: data.user.personalPhone,
     institutionalPhone: data.institutionalPhone,
     institutionalEmail: data.institutionalEmail,
-    image: data.user.image ?? '',
+    image: null,
     description: data.description,
     postalCode: data.address.postalCode,
     street: data.address.street,

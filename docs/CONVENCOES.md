@@ -88,6 +88,15 @@ Nesses casos, um comentário curto na linha relevante.
   `ORDERS_IN_PROGRESS_LIMIT_REACHED` e `DUPLICATE_ORDER_IN_PROGRESS`. Todo
   `409` novo ganha uma `code`.
 
+### Textos livres (RNF07, DT24)
+
+- Todo campo de texto livre coberto pela DT24 usa `@NoProhibitedContent()` no
+  DTO (`content-moderation/no-prohibited-content.validator.ts`). Campo novo
+  desse tipo entra com o decorator desde o início.
+- A recusa responde `400` com `code: PROHIBITED_CONTENT` e `fields`. O frontend
+  mostra `PROHIBITED_CONTENT_MESSAGE` nos campos, com
+  `prohibitedContentFields` (`lib/prohibited-content.ts`).
+
 ### Rotas
 
 - Rotas de administrador ficam sob `/admin/*`, protegidas por guard de papel
@@ -101,8 +110,12 @@ Nesses casos, um comentário curto na linha relevante.
   - Papel errado responde `403` com `code: ROLE_NOT_ALLOWED`. Os nomes dos
     papéis vêm só da constante `ROLE` (`auth/roles.constants.ts`).
 - `/auth/*` é reservado ao better-auth (ver abaixo).
-- Listagens paginadas seguem o padrão do MVP: `page`, `pageSize` (padrão 20,
-  teto 50), resposta `{ data, total, page, pageSize }`. Busca e ordenação
+- Toda listagem paginada usa `page` e `pageSize` (10, 20, 50 ou 100; padrão
+  10; outro valor responde `400`), com resposta
+  `{ data, total, page, pageSize }`, e a tela oferece o select "Itens por
+  página". Os valores ficam em `common/pagination.ts` (backend) e
+  `lib/pagination.ts` (frontend). As rotas `/catalog/...` dos selects não são
+  paginadas. Busca e ordenação
   por query string (`sort=field`, `order=asc|desc`).
 
 ### Auditoria

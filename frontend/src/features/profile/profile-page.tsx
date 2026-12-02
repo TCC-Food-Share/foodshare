@@ -9,6 +9,8 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Form } from '@/components/ui/form';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useAuth } from '@/features/auth/use-auth';
+import { imageErrorMessage } from '@/features/files/image-errors';
+import { DangerZone } from '@/features/profile/danger-zone';
 import {
   getMyProfile,
   updateMyProfile,
@@ -22,6 +24,7 @@ import {
 } from '@/features/profile/profile-schema';
 import { ProfileView } from '@/features/profile/profile-view';
 import { ApiError } from '@/lib/api';
+import { PROHIBITED_CONTENT_MESSAGE, prohibitedContentFields } from '@/lib/prohibited-content';
 
 const FIELD_MESSAGES: Record<string, string> = {
   institutionalEmail: 'Este e-mail institucional já está em uso por outro cadastro.',
@@ -59,7 +62,7 @@ function extractFields(body: unknown): string[] {
 }
 
 export function ProfilePage() {
-  const { role } = useAuth();
+  const { role, refreshSession } = useAuth();
   const queryClient = useQueryClient();
   const [mode, setMode] = useState<'view' | 'edit'>('view');
   const [serverError, setServerError] = useState<ServerError | null>(null);
@@ -75,10 +78,12 @@ export function ProfilePage() {
     resolver: zodResolver(profileSchema),
     mode: 'onTouched',
     defaultValues: {
+      tradeName: '',
+      name: '',
       personalPhone: '',
       institutionalPhone: '',
       institutionalEmail: '',
-      image: '',
+      image: null,
       description: '',
       postalCode: '',
       street: '',
@@ -90,7 +95,8 @@ export function ProfilePage() {
   });
 
   const mutation = useMutation({
-    mutationFn: (payload: UpdateProfilePayload) => updateMyProfile(role!, payload),
+    mutationFn: ({ payload, image }: { payload: UpdateProfilePayload; image: File | null }) =>
+      updateMyProfile(role!, payload, image),
   });
 
   function startEdit() {
@@ -109,10 +115,11 @@ export function ProfilePage() {
   async function onSubmit(values: ProfileFormInput) {
     setServerError(null);
     const payload: UpdateProfilePayload = {
+      tradeName: values.tradeName,
+      name: values.name,
       personalPhone: values.personalPhone,
       institutionalPhone: values.institutionalPhone,
       institutionalEmail: values.institutionalEmail,
-      image: values.image || undefined,
       description: values.description,
       address: {
         postalCode: values.postalCode,
@@ -125,11 +132,27 @@ export function ProfilePage() {
     };
 
     try {
-      const updated = await mutation.mutateAsync(payload);
+      const updated = await mutation.mutateAsync({ payload, image: values.image });
       queryClient.setQueryData(queryKey, updated);
+      void refreshSession();
       toast.success('Perfil atualizado.');
       setMode('view');
     } catch (error) {
+      const prohibitedFields = prohibitedContentFields(error).filter(
+        (fieldName): fieldName is 'description' | 'tradeName' =>
+          fieldName === 'description' || fieldName === 'tradeName',
+      );
+      if (prohibitedFields.length > 0) {
+        for (const fieldName of prohibitedFields) {
+          form.setError(fieldName, { message: PROHIBITED_CONTENT_MESSAGE });
+        }
+        return;
+      }
+      const imageMessage = imageErrorMessage(error);
+      if (imageMessage) {
+        form.setError('image', { message: imageMessage });
+        return;
+      }
       if (error instanceof ApiError && error.status === 409) {
         const fields = extractFields(error.body);
         for (const fieldName of fields) {
@@ -202,6 +225,8 @@ export function ProfilePage() {
           </form>
         </Form>
       )}
+
+      <DangerZone role={role} />
     </div>
   );
 }

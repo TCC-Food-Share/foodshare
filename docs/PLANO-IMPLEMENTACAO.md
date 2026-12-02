@@ -34,35 +34,35 @@ paralelas. Se uma spec antiga conflitar com `docs/REQUISITOS.md`, vale o
 
 ## Visão geral
 
-| # | Change | Cobre | Depende de | Meta | Status |
-| - | ------ | ----- | ---------- | ---- | ------ |
-| 0.1 | `status-pedido-final` | DT01, DT02, RF24, RF27 (abas) | — | 05/10 | ✅ |
-| 0.2 | `papel-administrador` | RF06 (admin), RNF13, RNF14, RN34, RN46 | 0.1 | 05/10 | ✅ |
-| 0.3 | `upload-imagens` | RNF09, RN41, RF01–RF03 (imagem) | 0.1 | 07/10 | ⬜ |
-| 1.1 | `listas-padronizadas-modelo` | Modelo + seeds das listas, RN31, RN37, RN40 | 0.2 | 09/10 | ⬜ |
-| 1.2 | `catalogo-taco` | DT12 | 1.1 | 12/10 | ⬜ |
-| 1.3 | `admin-listas` | RF33–RF40, RF59–RF70 | 1.1, 0.2 | 14/10 | ⬜ |
-| 1.4 | `termos-proibidos-validacao` | RNF07 | 1.1 | 14/10 | ⬜ |
-| 1.5 | `sugestoes` | RF49, RF71, RN39 | 1.3 | 16/10 | ⬜ |
-| 2.1 | `cadastro-alimento-padronizado` | RF14, RF20, RF21, RN15–RN17, RN25 | 0.3, 1.2 | 19/10 | ⬜ |
-| 2.2 | `meus-alimentos` | RF15–RF19, RN20–RN24 | 2.1 | 22/10 | ⬜ |
-| 3.1 | `pedido-tipo-e-reserva` | RF22, RF23, RF25, RN03, RN07, RN08 | 2.1 | 24/10 | ⬜ |
-| 3.2 | `cancelar-pedido` | RF26, RN09 | 3.1 | 26/10 | ⬜ |
-| 3.3 | `pedidos-busca-e-contato` | RF27 (busca), RF28, RF09, RN12 | 3.1 | 28/10 | ⬜ |
-| 4.1 | `recuperar-senha` | RF08, RNF11, RNF12, RN33 | 0.1 | 29/10 | ⬜ |
-| 4.2 | `perfil-completo` | RF03, RF11 (ajustes) | 0.3 | 30/10 | ⬜ |
-| 4.3 | `instituicoes-e-perfil-publico` | RF10, RF12, RF13, RN35, RN36 | 4.2 | 01/11 | ⬜ |
-| 4.4 | `exclusao-propria-conta` | RF04, RF05, RN28–RN30 | 3.2 | 03/11 | ⬜ |
-| 5.1 | `admin-administradores` | RF29–RF32 | 0.2 | 04/11 | ⬜ |
-| 5.2 | `admin-instituicoes` | RF41, RF44, RF47, RF48, RF57, RF58 | 5.1, 4.4 | 06/11 | ⬜ |
-| 5.3 | `admin-exclusoes-instituicoes` | RF42, RF43, RF45, RF46 | 5.2 | 08/11 | ⬜ |
-| 5.4 | `admin-alimentos` | RF50–RF53 | 2.2, 5.1 | 09/11 | ⬜ |
-| 5.5 | `admin-pedidos` | RF54–RF56, RN13 | 3.3, 5.1 | 10/11 | ⬜ |
-| 6.1 | `expiracao-pedidos` | RF72, RN11 | 3.2 | 11/11 | ⬜ |
-| 6.2 | `lembretes-whatsapp` | RF73, RF74, RNF17, RN42–RN44 | 6.1 | 13/11 | ⬜ |
-| 7.1 | `revisao-visual` | RNF01–RNF03, `docs/PENDENCIAS.md` | todas as telas | 16/11 | ⬜ |
-| 7.2 | `testes-casos-tcc` | CTs do documento do TCC | 7.1 | 18/11 | ⬜ |
-| 7.3 | `deploy-producao` | Ambiente de produção | 7.2 | 20/11 | ⬜ |
+| #   | Change                          | Cobre                                       | Depende de     | Meta  | Status |
+| --- | ------------------------------- | ------------------------------------------- | -------------- | ----- | ------ |
+| 0.1 | `status-pedido-final`           | DT01, DT02, RF24, RF27 (abas)               | —              | 05/10 | ✅     |
+| 0.2 | `papel-administrador`           | RF06 (admin), RNF13, RNF14, RN34, RN46      | 0.1            | 05/10 | ✅     |
+| 0.3 | `upload-imagens`                | RNF09, RN41, RF01–RF03 (imagem)             | 0.1            | 07/10 | ✅     |
+| 1.1 | `listas-padronizadas-modelo`    | Modelo + seeds das listas, RN31, RN37, RN40 | 0.2            | 09/10 | ✅     |
+| 1.2 | `catalogo-taco`                 | DT12                                        | 1.1            | 12/10 | ✅     |
+| 1.3 | `admin-listas`                  | RF33–RF40, RF59–RF70                        | 1.1, 0.2       | 14/10 | ✅     |
+| 1.4 | `termos-proibidos-validacao`    | RNF07                                       | 1.1            | 14/10 | ✅     |
+| 1.5 | `sugestoes`                     | RF49, RF71, RN39                            | 1.3            | 16/10 | ✅     |
+| 2.1 | `cadastro-alimento-padronizado` | RF14, RF20, RF21, RN15–RN17, RN25           | 0.3, 1.2       | 19/10 | ✅     |
+| 2.2 | `meus-alimentos`                | RF15–RF19, RN20–RN24                        | 2.1            | 22/10 | ✅     |
+| 3.1 | `pedido-tipo-e-reserva`         | RF22, RF23, RF25, RN03, RN07, RN08          | 2.1            | 24/10 | ✅     |
+| 3.2 | `cancelar-pedido`               | RF26, RN09                                  | 3.1            | 26/10 | ✅     |
+| 3.3 | `pedidos-busca-e-contato`       | RF27 (busca), RF28, RF09, RN12              | 3.1            | 28/10 | ✅     |
+| 4.1 | `recuperar-senha`               | RF08, RF75, RNF11, RNF12, RN33, RN47, RN48  | 0.1            | 29/10 | ✅     |
+| 4.2 | `perfil-completo`               | RF03, RF11 (ajustes)                        | 0.3            | 30/10 | ✅     |
+| 4.3 | `instituicoes-e-perfil-publico` | RF10, RF12, RF13, RN35, RN36                | 4.2            | 01/11 | ✅     |
+| 4.4 | `exclusao-propria-conta`        | RF04, RF05, RN28–RN30                       | 3.2            | 03/11 | ✅     |
+| 5.1 | `admin-administradores`         | RF29–RF32                                   | 0.2            | 04/11 | ✅     |
+| 5.2 | `admin-instituicoes`            | RF41, RF44, RF47, RF48, RF57, RF58          | 5.1, 4.4       | 06/11 | ✅     |
+| 5.3 | `admin-exclusoes-instituicoes`  | RF42, RF43, RF45, RF46                      | 5.2            | 08/11 | ✅     |
+| 5.4 | `admin-alimentos`               | RF50–RF53                                   | 2.2, 5.1       | 09/11 | ✅     |
+| 5.5 | `admin-pedidos`                 | RF54–RF56, RN13                             | 3.3, 5.1       | 10/11 | ✅     |
+| 6.1 | `expiracao-pedidos`             | RF72, RN11                                  | 3.2            | 11/11 | ✅     |
+| 6.2 | `lembretes-whatsapp`            | RF73, RF74, RNF17, RN42–RN44                | 6.1            | 13/11 | ✅     |
+| 7.1 | `revisao-visual`                | RNF01–RNF03, `docs/PENDENCIAS.md`           | todas as telas | 16/11 | ⬜     |
+| 7.2 | `testes-casos-tcc`              | CTs do documento do TCC                     | 7.1            | 18/11 | ⬜     |
+| 7.3 | `deploy-producao`               | Ambiente de produção                        | 7.2            | 20/11 | ⬜     |
 
 As metas são sugestões para chegar à Entrega 9 (Produto Final, 20/11) com a
 Entrega 7 (Qualidade, 06/11) já com os fluxos principais prontos. Ajuste se
@@ -103,7 +103,7 @@ o cronograma da disciplina pedir.
 
 ### 0.3 `upload-imagens`
 
-- **Backend:** módulo `files`. Upload (`POST /files`, multipart) e leitura (`GET /files/*key`) conforme `docs/INFRAESTRUTURA.md`, com validação de tamanho e tipo real (RN41).
+- **Backend:** módulo `files`. Upload junto do cadastro e da edição da instituição (multipart, sem `POST /files` separado) e leitura (`GET /files/:folder/:name`), conforme `docs/INFRAESTRUTURA.md`, com validação de tamanho e tipo real (RN41).
 - **Frontend**
   - Componente de upload reutilizável, com prévia, erro de tamanho/tipo e troca.
   - Aplicado na etapa de foto do cadastro (RF01/RF02 exigem imagem, então a etapa "Foto de perfil" do protótipo volta) e na edição de perfil.
@@ -149,12 +149,13 @@ o cronograma da disciplina pedir.
   - nome fantasia.
 
   Ela bloqueia os termos da tabela, comparando sem acento e sem diferenciar maiúsculas, e bloqueia links/URLs por regex. Erro `400` com `code: PROHIBITED_CONTENT` e o nome do campo.
+
 - **Frontend:** mostra o erro no campo certo.
 - **Pronto quando:** um termo cadastrado no painel passa a ser recusado nos formulários sem novo deploy.
 
 ### 1.5 `sugestoes`
 
-- **Backend:** criar sugestão (RF71, instituições); listar, aprovar e recusar (RF49, admin). Aprovar cria a opção na lista, na mesma transação, com ajuste de texto e escolha de categoria para item do catálogo.
+- **Backend:** criar sugestão (RF71, instituições); listar, aprovar e recusar (RF49, admin). Aprovar cria a opção na lista, na mesma transação, com ajuste de texto e escolha de categoria para item do catálogo. O texto da sugestão usa `@NoProhibitedContent()` (DT24).
 - **Frontend**
   - Ação "Sugerir nova opção" no componente de select com busca: um diálogo curto que não fecha o formulário em andamento.
   - Tela de sugestões no painel, com filtros por tipo e status.
@@ -170,6 +171,7 @@ o cronograma da disciplina pedir.
   - Validação de fração pela unidade.
   - A busca do feed (RF20) passa a fazer join com o catálogo, mantendo o `unaccent`.
   - O detalhe (RF21) devolve tipo de solicitação, observações, unidade e data de publicação.
+  - Imagem pelo padrão da 0.3: `@ImageUpload()` no cadastro, pasta `foods` em `IMAGE_FOLDER`, e `toUrl` nas respostas de alimento e de pedido. Sai o campo de URL.
 - **Frontend**
   - Modal "Cadastrar Alimento" fiel ao protótipo: select de alimento (que preenche a categoria, somente leitura), select de unidade, cartões de tipo de solicitação, observações e upload de imagem.
   - O feed e o detalhe exibem os campos novos.
@@ -181,6 +183,9 @@ o cronograma da disciplina pedir.
   - `GET /foods/mine`, com status, busca e ordenação (RF19).
   - Editar validade e quantidade (RF15, com os efeitos da RN20 sobre pedidos pendentes totais e parciais e o registro de `quantityUpdatedAt`).
   - Desativar (RF18), reativar (RF17) e excluir logicamente (RF16, motivo obrigatório se houver pedido em andamento).
+  - `Order.type` e `quantityUpdatedAt`, antecipados da 3.1 porque a RN20 precisa deles (DT28). O tipo é derivado na criação do pedido.
+  - Criação e aceite de pedido passam a travar a linha do alimento, para não haver impasse com as ações acima.
+  - O dono vê o detalhe do próprio alimento em qualquer status (DT29).
 - **Frontend**
   - Tela "Meus Alimentos" do protótipo, com abas Ativo/Reservado/Inativo e ações por linha, respeitando cada estado.
   - Diálogos de confirmação dizem quantos pedidos serão afetados.
@@ -191,8 +196,8 @@ o cronograma da disciplina pedir.
 ### 3.1 `pedido-tipo-e-reserva`
 
 - **Backend**
-  - `Order.type` e `acceptedAt`.
-  - A criação valida a quantidade pelo `requestType` (RN03).
+  - `Order.acceptedAt`. `Order.type` já existe desde a 2.2 (DT28).
+  - A criação valida a quantidade pelo `requestType` (RN03) e revê a derivação do tipo.
   - Aceite conforme RN07: desconto com trava, `Reservado` ao zerar e rejeição automática dos pendentes que não cabem.
   - Confirmação conforme RN08.
 - **Frontend**
@@ -222,19 +227,21 @@ o cronograma da disciplina pedir.
 
 ### 4.1 `recuperar-senha`
 
-- **Backend:** plugin `emailOTP` + Resend + `rateLimit.customRules` (`docs/MODELO-DE-DADOS.md`, "Recuperação de senha"). Sem wrapper.
-- **Frontend:** as três telas do protótipo "Esqueci minha senha" (e-mail → código → nova senha) e o link na tela de login.
-- **Pronto quando:** o fluxo completo funciona no staging com e-mail real, e uma segunda solicitação em menos de 10 minutos é recusada com mensagem clara.
+- **Backend:** plugin `emailOTP` + Resend + `rateLimit.customRules` (`docs/MODELO-DE-DADOS.md`, "Recuperação de senha e confirmação de e-mail"). Sem wrapper.
+- **Confirmação de e-mail (RF75, incluída pela dupla nesta change):** código enviado no cadastro, login bloqueado até confirmar (RN47), reenvio com o mesmo limite e limpeza de hora em hora das contas não confirmadas há mais de 24 horas (RN48).
+- **Frontend:** as três telas do protótipo "Esqueci minha senha" (e-mail → código → nova senha), o link na tela de login e a tela "Confirme seu e-mail" (fim do cadastro e login de conta não confirmada).
+- **Pronto quando:** os dois fluxos funcionam no staging com e-mail real, e uma segunda solicitação em menos de 10 minutos é recusada com mensagem clara.
 
 ### 4.2 `perfil-completo`
 
-- **Backend + frontend:** passam a ser editáveis também o nome fantasia, o celular pessoal e o nome do responsável (RF03). Continuam somente leitura: e-mail pessoal, CNPJ e razão social.
+- **Backend + frontend:** passam a ser editáveis também o nome fantasia, o celular pessoal e o nome do responsável (RF03). Continuam somente leitura: e-mail pessoal, CNPJ e razão social. O nome fantasia editável usa `@NoProhibitedContent()` (DT24).
 - **Pronto quando:** a tela de perfil cobre todos os campos do RF03 e do RF11.
 
 ### 4.3 `instituicoes-e-perfil-publico`
 
 - **Backend:** listagem das instituições do tipo oposto, com busca (RF10), e perfil público só com os dados da RN36. O perfil da entidade traz os pedidos entre as duas (RF12); o do estabelecimento traz os alimentos ativos (RF13).
 - **Frontend:** telas "Listar Instituições" e "Perfil Público" do protótipo, **sem** contato e sem endereço, e item novo no menu.
+- **Imagem:** as respostas devolvem a imagem da instituição pelo `toUrl` da 0.3 (URL de `/files/...`), e as telas usam o `UserAvatar` com fallback.
 - **Pronto quando:** nenhuma resposta dessas rotas contém contato, endereço ou dado pessoal (conferir o JSON, não só a tela).
 
 ### 4.4 `exclusao-propria-conta`
@@ -254,24 +261,29 @@ auditoria.
 ### 5.1 `admin-administradores`
 
 - Cadastrar, editar, excluir e listar administradores (RF29–RF32). A exclusão do último administrador é recusada (RN34).
+- A imagem do administrador segue o padrão da 0.3 (`@ImageUpload()`, pasta `users`).
+- O administrador criado pelo painel também precisa confirmar o e-mail antes do primeiro login (DT39). Criar pelo `signUpEmail` já envia o código; a tela avisa isso a quem cadastrou.
 
 ### 5.2 `admin-instituicoes`
 
-- Cadastrar uma instituição de qualquer tipo pelo painel (RF41, reaproveitando o service do cadastro).
+- Cadastrar uma instituição de qualquer tipo pelo painel (RF41, reaproveitando o service do cadastro). A conta criada também precisa confirmar o e-mail antes do primeiro login (DT39), e é apagada se não confirmar em 24 horas (RN48).
 - Editar, incluindo o campo deletado (RF44).
+- Descrição e nome fantasia usam `@NoProhibitedContent()` no cadastro e na edição (DT24).
+- Imagem no cadastro e na edição pelo padrão da 0.3 (`@ImageUpload()`, pasta `users`), com a troca apagando a anterior depois do commit.
 - Listar com a busca ampla, incluindo dados do responsável (RF47, RF57, RF58).
 - Perfil completo somente leitura, com indicadores de atividade (RF48).
 
 ### 5.3 `admin-exclusoes-instituicoes`
 
-- Exclusão lógica pelo admin, com escolha de motivo (RF42, RF43; reaproveita a lógica da 4.4).
+- Ação "Excluir" dedicada na listagem e no perfil (RF42, RF43). A exclusão lógica pelo administrador, com escolha de motivo, já existe desde a 5.2 pelo campo "deletado" da edição (DT49); a ação reaproveita a mesma operação.
 - Exclusão permanente (RF45, RF46), na ordem de `docs/MODELO-DE-DADOS.md`, incluindo a remoção das imagens no MinIO depois do commit.
+- A ordem de exclusão precisa incluir as sugestões feitas pela instituição (`Suggestion.requesterId` não tem cascade, desde a 1.1).
 
 ### 5.4 `admin-alimentos`
 
 - Listar com todos os filtros (RF52).
 - Detalhe com destaque para estabelecimento excluído (RF53).
-- Editar (RF50, respeitando a RN20).
+- Editar (RF50, respeitando a RN20). A imagem segue o padrão da 0.3 (`@ImageUpload()`, pasta `foods` criada na 2.1). Descrição e observações usam `@NoProhibitedContent()` (DT24).
 - Excluir permanentemente (RF51).
 
 ### 5.5 `admin-pedidos`
@@ -329,14 +341,14 @@ Arquivo: `pencil-design-apresentacao.pen` (acesso pelo MCP `pencil`).
 
 ### Continuam fora
 
-| Elemento do protótipo | Motivo |
-| --------------------- | ------ |
-| "Revisar Alimento (Admin)" | Não há aprovação manual (DT16) |
-| Botão/contato de WhatsApp no perfil público | O contato só aparece no pedido em andamento (RN12, RN36) |
-| "Histórico do pedido" / linha do tempo | Nenhum RF |
-| Seção "Solicitações para este alimento" no detalhe público | Nenhum RF |
-| Passo "Categorias de alimentos" no cadastro da entidade | Nenhum RF |
-| Dashboard do admin com gráficos | Nenhum RF. Opcional, só se sobrar tempo (`docs/PENDENCIAS.md`) |
+| Elemento do protótipo                                      | Motivo                                                         |
+| ---------------------------------------------------------- | -------------------------------------------------------------- |
+| "Revisar Alimento (Admin)"                                 | Não há aprovação manual (DT16)                                 |
+| Botão/contato de WhatsApp no perfil público                | O contato só aparece no pedido em andamento (RN12, RN36)       |
+| "Histórico do pedido" / linha do tempo                     | Nenhum RF                                                      |
+| Seção "Solicitações para este alimento" no detalhe público | Nenhum RF                                                      |
+| Passo "Categorias de alimentos" no cadastro da entidade    | Nenhum RF                                                      |
+| Dashboard do admin com gráficos                            | Nenhum RF. Opcional, só se sobrar tempo (`docs/PENDENCIAS.md`) |
 
 ### Regras que continuam valendo
 

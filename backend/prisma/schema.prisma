@@ -22,7 +22,7 @@ model User {
   id            Int      @id @default(autoincrement())
   name          String   @db.VarChar(200)
   email         String   @unique @db.VarChar(200)
-  emailVerified Boolean  @default(true)
+  emailVerified Boolean  @default(false)
   personalPhone String?  @unique @db.VarChar(20)
   image         String?  @db.VarChar(500)
   createdAt     DateTime @default(now())
@@ -35,6 +35,12 @@ model User {
   establishment       Establishment?
   beneficiaryEntity   BeneficiaryEntity?
   cancellationReasons CancellationReason[] @relation("AdministratorReason")
+  categories          Category[]           @relation("CategoryAdministrator")
+  catalogItems        FoodCatalogItem[]    @relation("CatalogItemAdministrator")
+  measurementUnits    MeasurementUnit[]    @relation("MeasurementUnitAdministrator")
+  prohibitedTerms     ProhibitedTerm[]     @relation("ProhibitedTermAdministrator")
+  suggestions         Suggestion[]         @relation("SuggestionRequester")
+  reviewedSuggestions Suggestion[]         @relation("SuggestionReviewer")
   auditLogs           AuditLog[]
   accessLogs          AccessLog[]
 
@@ -109,11 +115,14 @@ model BeneficiaryEntity {
 }
 
 model Category {
-  id        Int      @id @default(autoincrement())
-  name      String   @unique @db.VarChar(100)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  foods     Food[]
+  id           Int               @id @default(autoincrement())
+  name         String            @unique @db.VarChar(100)
+  createdAt    DateTime          @default(now())
+  updatedAt    DateTime          @updatedAt
+  catalogItems FoodCatalogItem[]
+
+  administratorId Int?
+  administrator   User? @relation("CategoryAdministrator", fields: [administratorId], references: [id], onDelete: SetNull)
 
   @@map("category")
 }
@@ -139,20 +148,23 @@ model OrderStatus {
 }
 
 model Food {
-  id             Int      @id @default(autoincrement())
-  image          String?  @db.VarChar(500)
-  name           String   @db.VarChar(200)
-  quantity       Decimal  @db.Decimal(10, 2)
-  quantityUnit   String   @db.VarChar(50)
-  description    String   @db.VarChar(2000)
+  id             Int             @id @default(autoincrement())
+  image          String          @db.VarChar(500)
+  quantity       Decimal         @db.Decimal(10, 2)
+  requestType    FoodRequestType
+  description    String          @db.VarChar(2000)
+  notes          String?         @db.VarChar(2000)
   expirationDate DateTime
   publishedAt    DateTime
-  deleted        Boolean  @default(false)
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  deleted        Boolean         @default(false)
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
 
-  categoryId Int
-  category   Category @relation(fields: [categoryId], references: [id])
+  catalogItemId Int
+  catalogItem   FoodCatalogItem @relation(fields: [catalogItemId], references: [id])
+
+  measurementUnitId Int
+  measurementUnit   MeasurementUnit @relation(fields: [measurementUnitId], references: [id])
 
   establishmentId Int
   establishment   Establishment @relation(fields: [establishmentId], references: [id])
@@ -162,17 +174,26 @@ model Food {
 
   orders Order[]
 
+  @@index([statusId, deleted])
+  @@index([establishmentId, statusId])
   @@map("food")
+}
+
+enum FoodRequestType {
+  TOTAL_ONLY
+  PARTIAL_ONLY
+  TOTAL_OR_PARTIAL
 }
 
 model CancellationReason {
   id        Int      @id @default(autoincrement())
   name      String   @unique @db.VarChar(200)
+  isSystem  Boolean  @default(false)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  administratorId Int
-  administrator   User @relation("AdministratorReason", fields: [administratorId], references: [id])
+  administratorId Int?
+  administrator   User? @relation("AdministratorReason", fields: [administratorId], references: [id], onDelete: SetNull)
 
   orders Order[]
 
@@ -180,12 +201,15 @@ model CancellationReason {
 }
 
 model Order {
-  id        Int      @id @default(autoincrement())
-  orderDate DateTime @default(now())
-  quantity  Decimal  @db.Decimal(10, 2)
-  deleted   Boolean  @default(false)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id                Int       @id @default(autoincrement())
+  orderDate         DateTime  @default(now())
+  quantity          Decimal   @db.Decimal(10, 2)
+  type              OrderType
+  quantityUpdatedAt DateTime?
+  acceptedAt        DateTime?
+  deleted           Boolean   @default(false)
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
 
   foodId Int
   food   Food @relation(fields: [foodId], references: [id])
@@ -201,8 +225,119 @@ model Order {
 
   cancellationReasonId Int?
   cancellationReason   CancellationReason? @relation(fields: [cancellationReasonId], references: [id])
+  cancelledBy          OrderCancelledBy?
 
+  reminders OrderReminder[]
+
+  @@index([foodId, statusId])
+  @@index([beneficiaryEntityId, statusId])
+  @@index([statusId, orderDate])
   @@map("order")
+}
+
+enum OrderType {
+  TOTAL
+  PARTIAL
+}
+
+enum OrderCancelledBy {
+  ESTABLISHMENT
+  BENEFICIARY_ENTITY
+  ADMINISTRATOR
+  SYSTEM
+}
+
+enum OrderReminderKind {
+  ENTITY_DAY_3
+  ENTITY_DAY_7
+  ESTABLISHMENT_DAY_5
+}
+
+model OrderReminder {
+  id      Int               @id @default(autoincrement())
+  orderId Int
+  order   Order             @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  kind    OrderReminderKind
+  sentAt  DateTime          @default(now())
+
+  @@unique([orderId, kind])
+  @@map("order_reminder")
+}
+
+model FoodCatalogItem {
+  id        Int      @id @default(autoincrement())
+  name      String   @unique @db.VarChar(200)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  categoryId Int
+  category   Category @relation(fields: [categoryId], references: [id])
+
+  foods Food[]
+
+  administratorId Int?
+  administrator   User? @relation("CatalogItemAdministrator", fields: [administratorId], references: [id], onDelete: SetNull)
+
+  @@map("food_catalog_item")
+}
+
+model MeasurementUnit {
+  id             Int      @id @default(autoincrement())
+  name           String   @unique @db.VarChar(50)
+  abbreviation   String   @unique @db.VarChar(10)
+  allowsFraction Boolean  @default(false)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  foods          Food[]
+
+  administratorId Int?
+  administrator   User? @relation("MeasurementUnitAdministrator", fields: [administratorId], references: [id], onDelete: SetNull)
+
+  @@map("measurement_unit")
+}
+
+model ProhibitedTerm {
+  id        Int      @id @default(autoincrement())
+  term      String   @unique @db.VarChar(100)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  administratorId Int?
+  administrator   User? @relation("ProhibitedTermAdministrator", fields: [administratorId], references: [id], onDelete: SetNull)
+
+  @@map("prohibited_term")
+}
+
+enum SuggestionType {
+  CATEGORY
+  FOOD_CATALOG_ITEM
+  MEASUREMENT_UNIT
+  CANCELLATION_REASON
+}
+
+enum SuggestionStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model Suggestion {
+  id         Int              @id @default(autoincrement())
+  type       SuggestionType
+  text       String           @db.VarChar(200)
+  status     SuggestionStatus @default(PENDING)
+  reviewedAt DateTime?
+  createdAt  DateTime         @default(now())
+  updatedAt  DateTime         @updatedAt
+
+  requesterId Int
+  requester   User @relation("SuggestionRequester", fields: [requesterId], references: [id])
+
+  reviewerId Int?
+  reviewer   User? @relation("SuggestionReviewer", fields: [reviewerId], references: [id], onDelete: SetNull)
+
+  @@index([status, type])
+  @@map("suggestion")
 }
 
 model AuditLog {
@@ -278,7 +413,7 @@ model Account {
 }
 
 model Verification {
-  id         String   @id @default(uuid())
+  id         Int      @id @default(autoincrement())
   identifier String
   value      String
   expiresAt  DateTime

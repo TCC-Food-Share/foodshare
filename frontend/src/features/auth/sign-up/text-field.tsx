@@ -2,7 +2,14 @@ import type { MaskOptions } from '@react-input/mask';
 import type { ComponentProps } from 'react';
 import type { Control, FieldPath } from 'react-hook-form';
 
-import { FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
+import {
+  FormControl,
+  FormDescription,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { MaskedInput } from '@/components/ui/masked-input';
 import type { SignUpInput } from '@/features/auth/sign-up/sign-up-schema';
@@ -14,15 +21,17 @@ export function TextField({
   name,
   label,
   optional,
+  description,
   mask,
   replacement,
   modify,
   ...inputProps
 }: {
   control: Control<SignUpInput>;
-  name: FieldPath<SignUpInput>;
+  name: Exclude<FieldPath<SignUpInput>, 'image'>;
   label: string;
   optional?: boolean;
+  description?: string;
 } & ComponentProps<typeof Input> &
   Partial<MaskProps>) {
   return (
@@ -52,6 +61,7 @@ export function TextField({
               <Input {...inputProps} {...field} />
             )}
           </FormControl>
+          {description && <FormDescription className="text-xs">{description}</FormDescription>}
           <FormMessage />
         </FormItem>
       )}

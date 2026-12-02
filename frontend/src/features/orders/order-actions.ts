@@ -1,8 +1,13 @@
 import type { InstitutionRole, Role } from '@/features/auth/auth-context';
-import { ORDER_STATUS, type OrderStatusName } from '@/features/orders/order-status';
+import {
+  cancelledBySentence,
+  ORDER_STATUS,
+  type OrderStatusName,
+} from '@/features/orders/order-status';
 import {
   acceptOrder,
   type Order,
+  ORDER_CONFLICT_CODES,
   type OrderDetail,
   receiveOrder,
   rejectOrder,
@@ -47,7 +52,9 @@ export const ORDER_ACTIONS: Record<OrderAction, OrderActionConfig> = {
   },
 };
 
-const ALREADY_UPDATED = 'Este pedido já foi atualizado. Confira a situação atual.';
+export const ALREADY_UPDATED = 'Este pedido já foi atualizado. Confira a situação atual.';
+const FOOD_UNAVAILABLE =
+  'O alimento deste pedido não está mais disponível (vencido, inativo ou removido). Você ainda pode rejeitar o pedido.';
 const NOT_CONCLUDED = 'Não foi possível concluir a ação. O pedido pode ter sido atualizado.';
 
 export function availableActions(role: Role | null, status: OrderStatusName): OrderAction[] {
@@ -56,7 +63,10 @@ export function availableActions(role: Role | null, status: OrderStatusName): Or
   return [];
 }
 
-const SITUATION: Record<InstitutionRole, Record<OrderStatusName, string>> = {
+const SITUATION: Record<
+  InstitutionRole,
+  Record<Exclude<OrderStatusName, typeof ORDER_STATUS.CANCELLED>, string>
+> = {
   establishment: {
     [ORDER_STATUS.PENDING]:
       'Este pedido aguarda a sua decisão. Ao aceitar, a quantidade solicitada fica reservada para a entidade.',
@@ -64,7 +74,6 @@ const SITUATION: Record<InstitutionRole, Record<OrderStatusName, string>> = {
       'Você aceitou este pedido. Aguardando a entidade confirmar o recebimento.',
     [ORDER_STATUS.REJECTED]: 'Você rejeitou este pedido.',
     [ORDER_STATUS.DONATED]: 'A entidade confirmou o recebimento. Pedido encerrado.',
-    [ORDER_STATUS.CANCELLED]: 'Este pedido foi cancelado.',
   },
   beneficiary: {
     [ORDER_STATUS.PENDING]: 'Aguardando a resposta do estabelecimento.',
@@ -72,11 +81,12 @@ const SITUATION: Record<InstitutionRole, Record<OrderStatusName, string>> = {
       'Pedido em andamento: a quantidade está reservada para a sua entidade. Quando receber o alimento, confirme o recebimento.',
     [ORDER_STATUS.REJECTED]: 'O estabelecimento rejeitou este pedido.',
     [ORDER_STATUS.DONATED]: 'Você confirmou o recebimento. Pedido encerrado.',
-    [ORDER_STATUS.CANCELLED]: 'Este pedido foi cancelado.',
   },
 };
 
-export function situationText(role: Role | null, status: OrderStatusName): string {
+export function situationText(role: Role | null, order: OrderDetail): string {
+  const status = order.status.name;
+  if (status === ORDER_STATUS.CANCELLED) return cancelledBySentence(order.cancelledBy, role);
   return SITUATION[role === 'establishment' ? 'establishment' : 'beneficiary'][status];
 }
 
@@ -88,10 +98,13 @@ function withUnit(quantity: string, order: OrderDetail): string {
   return `${formatQuantity(quantity)} ${order.food.quantityUnit}`;
 }
 
-export function dialogCopy(
-  action: OrderAction,
-  order: OrderDetail,
-): { title: string; description: string } {
+export interface DialogCopy {
+  title: string;
+  description: string;
+  remaining?: string;
+}
+
+export function dialogCopy(action: OrderAction, order: OrderDetail): DialogCopy {
   const requested = withUnit(order.quantity, order);
 
   if (action === 'accept') {
@@ -100,6 +113,7 @@ export function dialogCopy(
     return {
       title: `Aceitar o pedido #${order.id}?`,
       description: `${requested} de ${order.food.name} ficam reservados para ${order.beneficiaryEntity.companyName}. O estoque disponível passa de ${withUnit(order.food.quantity, order)} para ${withUnit(String(remaining), order)}. Esta ação não pode ser desfeita.`,
+      remaining: withUnit(String(remaining), order),
     };
   }
 
@@ -124,5 +138,14 @@ export function conflictMessage(action: OrderAction, fresh: OrderDetail | null):
   if (action !== 'accept') return NOT_CONCLUDED;
   return insufficientStock(fresh)
     ? 'Estoque insuficiente para aceitar este pedido.'
-    : 'O alimento deste pedido não está mais disponível (vencido, inativo ou removido). Você ainda pode rejeitar o pedido.';
+    : FOOD_UNAVAILABLE;
+}
+
+export function acceptImpactProblem(code: string | undefined): string {
+  if (code === ORDER_CONFLICT_CODES.notPending) return ALREADY_UPDATED;
+  if (code === ORDER_CONFLICT_CODES.insufficientQuantity) {
+    return 'Estoque insuficiente para aceitar este pedido.';
+  }
+  if (code === ORDER_CONFLICT_CODES.foodNotAvailable) return FOOD_UNAVAILABLE;
+  return 'Não foi possível calcular o efeito do aceite. Tente novamente em instantes.';
 }

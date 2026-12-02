@@ -14,12 +14,19 @@ import { Session } from '@thallesp/nestjs-better-auth';
 
 import { RequireRoles } from '../auth/require-roles.decorator';
 import { INSTITUTION_ROLES } from '../auth/roles.constants';
+import { AcceptImpactResponseDto } from './dto/accept-impact-response.dto';
+import { CancelOrderDto } from './dto/cancel-order.dto';
 import { CreateOrderDto } from './dto/create-order.dto';
 import { ListOrdersQueryDto } from './dto/list-orders-query.dto';
 import { OrderDetailResponseDto } from './dto/order-detail-response.dto';
 import { OrderResponseDto } from './dto/order-response.dto';
 import { PaginatedOrdersResponseDto } from './dto/paginated-orders-response.dto';
 import { OrdersService } from './orders.service';
+
+const ACCEPT_CONFLICT_DESCRIPTION =
+  'Aceite recusado. O corpo traz o campo `code`: `ORDER_NOT_PENDING` (o pedido não está ' +
+  '"Pendente"), `FOOD_NOT_AVAILABLE` (alimento vencido, excluído, não "Ativo" ou sem ' +
+  'quantidade) ou `INSUFFICIENT_FOOD_QUANTITY` (estoque menor que a quantidade do pedido).';
 
 @ApiTags('Pedidos')
 @RequireRoles(...INSTITUTION_ROLES)
@@ -41,7 +48,12 @@ export class OrdersController {
   })
   @ApiCreatedResponse({ description: 'Pedido criado com sucesso.', type: OrderResponseDto })
   @ApiBadRequestResponse({
-    description: 'Dados inválidos ou quantidade acima da disponível no alimento.',
+    description:
+      'Dados inválidos, ou quantidade recusada pelo alimento. Neste caso o corpo traz o campo ' +
+      '`code`: `QUANTITY_EXCEEDS_AVAILABLE` (acima do estoque), `FRACTION_NOT_ALLOWED` ' +
+      '(fração em unidade que não aceita), `TOTAL_QUANTITY_REQUIRED` (alimento "Somente ' +
+      'total" pedido em parte) ou `PARTIAL_QUANTITY_REQUIRED` (alimento "Somente parcial" ' +
+      'pedido inteiro enquanto um pedido parcial ainda é possível).',
   })
   @ApiNotFoundResponse({
     description: 'Nenhuma entidade beneficiária vinculada ao usuário, ou alimento indisponível.',
@@ -68,15 +80,23 @@ export class OrdersController {
       'estabelecimento vê os pedidos feitos aos alimentos dele, uma entidade beneficiária vê ' +
       'os pedidos que criou (RF27). Filtro opcional `status` (`Pendente` | `Em andamento` | ' +
       '`Rejeitado` | `Doado` | `Cancelado`) para separar por status; ausente traz todos. ' +
+      'Busca opcional `search` (até 100 caracteres) por trecho do nome do alimento, do nome do ' +
+      'estabelecimento (razão social ou nome fantasia) ou da data do pedido em dd/mm/aaaa ' +
+      '(fuso de Brasília), sem diferenciar maiúsculas nem acentos; combina com `status`. ' +
+      'Filtro opcional `beneficiaryEntityId`, aplicado junto do recorte da sessão: o ' +
+      'estabelecimento vê só os pedidos dele com aquela entidade (RF12). ' +
       'Paginação por ' +
-      '`page` (default 1) e `pageSize` (default 20, máximo 50). Ordenado do pedido mais ' +
+      '`page` (default 1) e `pageSize` (10, 20, 50 ou 100; default 10). Ordenado do pedido mais ' +
       'recente para o mais antigo.',
   })
   @ApiOkResponse({
     description: 'Página de pedidos do solicitante.',
     type: PaginatedOrdersResponseDto,
   })
-  @ApiBadRequestResponse({ description: 'Parâmetro `status`, `page` ou `pageSize` inválido.' })
+  @ApiBadRequestResponse({
+    description:
+      'Parâmetro `status`, `search` (mais de 100 caracteres), `page` ou `pageSize` inválido.',
+  })
   @ApiNotFoundResponse({
     description: 'Nenhum estabelecimento nem entidade beneficiária vinculada ao usuário.',
   })
@@ -96,7 +116,12 @@ export class OrdersController {
       'estabelecimento de origem do alimento ou a entidade beneficiária que criou o pedido ' +
       '(RF28). Inclui o alimento por completo (mantido como registro histórico mesmo se ' +
       'depois ficou indisponível) e a identificação e cidade/UF das duas instituições. ' +
-      'Pedido inexistente, excluído, ou em que o solicitante não é parte responde 404.',
+      'Somente enquanto o pedido está "Em andamento", a instituição da outra parte traz também ' +
+      'e-mail institucional, celular institucional e endereço completo (RN12); nos demais ' +
+      'status, e na própria instituição, esses campos vêm null. O detalhe segue acessível às ' +
+      'partes mesmo após a exclusão lógica de qualquer instituição. Traz `quantityUpdatedAt` ' +
+      '(data do último ajuste da quantidade pelo estabelecimento, ou null). Pedido inexistente, ' +
+      'excluído, ou em que o solicitante não é parte responde 404.',
   })
   @ApiOkResponse({ description: 'Detalhes completos do pedido.', type: OrderDetailResponseDto })
   @ApiBadRequestResponse({ description: 'Id em formato inválido.' })
@@ -111,14 +136,39 @@ export class OrdersController {
     return this.ordersService.getById(Number(session.user.id), id);
   }
 
+  @Get(':id/accept-impact')
+  @ApiOperation({
+    summary: 'Prévia do efeito do aceite',
+    description:
+      'Informa, sem alterar nada, o que o aceite do pedido "Pendente" faria naquele momento: ' +
+      'quantos outros pedidos "Pendente" do alimento seriam rejeitados, quantos pedidos ' +
+      'totais passariam a pedir o novo estoque e se o alimento passaria a "Reservado". ' +
+      'Aplica as mesmas recusas do aceite. Exclusivo do estabelecimento dono do pedido.',
+  })
+  @ApiOkResponse({ description: 'Efeito do aceite.', type: AcceptImpactResponseDto })
+  @ApiNotFoundResponse({
+    description:
+      'Nenhum estabelecimento vinculado ao usuário, ou pedido inexistente / de outro estabelecimento.',
+  })
+  @ApiConflictResponse({ description: ACCEPT_CONFLICT_DESCRIPTION })
+  @ApiUnauthorizedResponse({ description: 'Requisição sem sessão autenticada válida.' })
+  acceptImpact(
+    @Session() session: UserSession,
+    @Param('id', ParseIntPipe) id: number,
+  ): Promise<AcceptImpactResponseDto> {
+    return this.ordersService.acceptImpact(Number(session.user.id), id);
+  }
+
   @Patch(':id/accept')
   @ApiOperation({
     summary: 'Aceite de pedido de doação',
     description:
       'O estabelecimento autenticado aceita um pedido "Pendente" que recebeu, reservando a ' +
       'quantidade do alimento vinculado — a quantidade aceita é subtraída do estoque do ' +
-      'alimento e o pedido passa para "Em andamento" (RF23). O pedido é resolvido pela ' +
-      'sessão; ' +
+      'alimento e o pedido passa para "Em andamento" (RF23). Se o estoque zerar, o alimento ' +
+      'passa a "Reservado" e todos os outros pedidos "Pendente" dele são rejeitados; se ' +
+      'sobrar estoque, os pedidos totais "Pendente" passam a pedir o novo estoque e os ' +
+      'parciais que não cabem são rejeitados (RN07). O pedido é resolvido pela sessão; ' +
       'exclusivo do estabelecimento dono do pedido.',
   })
   @ApiOkResponse({ description: 'Pedido aceito com sucesso.', type: OrderResponseDto })
@@ -126,11 +176,7 @@ export class OrdersController {
     description:
       'Nenhum estabelecimento vinculado ao usuário, ou pedido inexistente / de outro estabelecimento.',
   })
-  @ApiConflictResponse({
-    description:
-      'Pedido não está "Pendente", alimento vinculado indisponível, ou estoque insuficiente ' +
-      'para cobrir a quantidade do pedido.',
-  })
+  @ApiConflictResponse({ description: ACCEPT_CONFLICT_DESCRIPTION })
   @ApiUnauthorizedResponse({ description: 'Requisição sem sessão autenticada válida.' })
   accept(
     @Session() session: UserSession,
@@ -155,7 +201,8 @@ export class OrdersController {
   })
   @ApiConflictResponse({
     description:
-      'Pedido não está "Pendente" (já "Em andamento", "Rejeitado", "Doado" ou "Cancelado").',
+      'Pedido não está "Pendente" (já "Em andamento", "Rejeitado", "Doado" ou "Cancelado"). ' +
+      'O corpo traz `code: ORDER_NOT_PENDING`.',
   })
   @ApiUnauthorizedResponse({ description: 'Requisição sem sessão autenticada válida.' })
   reject(
@@ -171,8 +218,10 @@ export class OrdersController {
     description:
       'A entidade beneficiária autenticada confirma que recebeu o alimento de um pedido ' +
       '"Em andamento" que é dela — o pedido passa para o status terminal "Doado", ' +
-      'encerrando-o (RF25). O estoque do alimento não muda: a quantidade já foi reservada no aceite. O ' +
-      'pedido é resolvido pela sessão; exclusivo da entidade beneficiária dona do pedido.',
+      'encerrando-o (RF25). O estoque do alimento não muda: a quantidade já foi reservada no ' +
+      'aceite. Se o estoque é zero e não resta outro pedido "Em andamento" do alimento, ele ' +
+      'passa a "Inativo" e os pedidos "Pendente" restantes são rejeitados (RN08). O pedido é ' +
+      'resolvido pela sessão; exclusivo da entidade beneficiária dona do pedido.',
   })
   @ApiOkResponse({
     description: 'Recebimento confirmado; pedido encerrado.',
@@ -185,7 +234,7 @@ export class OrdersController {
   @ApiConflictResponse({
     description:
       'Pedido não está "Em andamento" (ainda "Pendente", ou já "Rejeitado", "Doado" ou ' +
-      '"Cancelado").',
+      '"Cancelado"). O corpo traz `code: ORDER_NOT_IN_PROGRESS`.',
   })
   @ApiUnauthorizedResponse({ description: 'Requisição sem sessão autenticada válida.' })
   receive(
@@ -193,5 +242,43 @@ export class OrdersController {
     @Param('id', ParseIntPipe) id: number,
   ): Promise<OrderResponseDto> {
     return this.ordersService.receive(Number(session.user.id), id);
+  }
+
+  @Patch(':id/cancel')
+  @ApiOperation({
+    summary: 'Cancelamento de pedido',
+    description:
+      'O estabelecimento de origem ou a entidade beneficiária cancela um pedido "Pendente" ou ' +
+      '"Em andamento" do qual é parte, informando um motivo da lista (RF26, RN09). O pedido ' +
+      'passa ao status terminal "Cancelado" e guarda o motivo e quem cancelou (DT33). Se o ' +
+      'pedido estava "Em andamento", a quantidade volta ao estoque do alimento, o alimento ' +
+      '"Reservado" volta a "Ativo" e os pedidos totais "Pendente" dele passam a pedir o novo ' +
+      'estoque (DT32). Cancelar um pedido "Pendente" não muda o estoque. O pedido e a parte ' +
+      'são resolvidos pela sessão.',
+  })
+  @ApiOkResponse({ description: 'Pedido cancelado com sucesso.', type: OrderResponseDto })
+  @ApiBadRequestResponse({
+    description:
+      'Id ou corpo inválido, ou motivo recusado. O corpo traz o campo `code`: ' +
+      '`CANCELLATION_REASON_REQUIRED` (motivo ausente) ou `INVALID_CANCELLATION_REASON` (motivo ' +
+      'inexistente ou de sistema). O motivo é conferido antes do status do pedido.',
+  })
+  @ApiNotFoundResponse({
+    description:
+      'Nenhuma instituição vinculada ao usuário, ou pedido inexistente, excluído ou de que o ' +
+      'solicitante não é parte.',
+  })
+  @ApiConflictResponse({
+    description:
+      'Pedido não está em aberto (já "Rejeitado", "Doado" ou "Cancelado"). O corpo traz ' +
+      '`code: ORDER_NOT_OPEN`.',
+  })
+  @ApiUnauthorizedResponse({ description: 'Requisição sem sessão autenticada válida.' })
+  cancel(
+    @Session() session: UserSession,
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: CancelOrderDto,
+  ): Promise<OrderResponseDto> {
+    return this.ordersService.cancel(Number(session.user.id), id, dto);
   }
 }

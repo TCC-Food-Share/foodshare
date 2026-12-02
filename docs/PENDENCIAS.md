@@ -11,10 +11,15 @@ ficam desligados (`N8N_WEBHOOK_URL` vazio) até existir um número próprio do
 Food Share conectado ao n8n.
 
 **O que fazer:**
+
 - Comprar um chip pré-pago.
 - Conectar o número no n8n.
 - Criar o fluxo que recebe o webhook (validando o `X-Webhook-Secret`) e envia a mensagem.
-- Preencher as variáveis no Coolify.
+- Preencher no Coolify `N8N_WEBHOOK_URL`, `N8N_WEBHOOK_SECRET` e `FRONTEND_URL`
+  (sem qualquer uma delas, os lembretes continuam desligados).
+- Conferir pela rota manual (`POST /admin/jobs/establishment-reminders/run` e
+  `/entity-reminders/run`) e pelo log do backend. Pedidos fora da janela da
+  DT67 não recebem lembrete, então ligar não dispara mensagens antigas.
 
 Manter o chip com recarga periódica, para a operadora não cancelar a linha.
 
@@ -59,6 +64,95 @@ tabela administrativa da fase 1.3. Funciona bem na apresentação.
 pedidos por status, doações concluídas no mês, sugestões pendentes), sem
 biblioteca de gráficos nova se der para evitar.
 
+## Métricas reais no login e na landing page (opcional)
+
+**Situação:** o painel de marca da tela de login
+(`frontend/src/features/auth/brand-panel.tsx`) e a landing page (repositório
+`landing-page`) mostram números fixos ("500+ estabelecimentos", "120+
+entidades parceiras", "10k+ doações feitas"). Nenhum RF pede métricas
+públicas.
+
+**Ideia:** uma rota pública (`@AllowAnonymous`), ex.: `GET /stats`, com
+contagens agregadas: estabelecimentos e entidades não excluídos e pedidos
+`Doado` (em número de pedidos, não em quantidade, porque as unidades
+variam).
+
+**O que decidir antes:**
+
+- Números pequenos: mostrar o valor real, esconder abaixo de um mínimo ou
+  manter os fixos até haver volume.
+- Como a landing busca os números: no navegador (exige incluir
+  `https://foodshare.com.br` no `TRUSTED_ORIGINS`, que também alimenta o
+  originCheck do better-auth) ou no build do Astro (sem CORS, mas o número
+  só muda a cada publicação).
+- Cache da rota anônima (em memória por alguns minutos e
+  `Cache-Control: public`), para cada visita não virar uma consulta no
+  banco.
+- Incluir a rota no Gatus.
+- Registrar a decisão como RF ou DT em `docs/REQUISITOS.md` e como item no
+  `docs/PLANO-IMPLEMENTACAO.md`.
+
+**Quando:** só se sobrar tempo, perto da 4.3 (perfis públicos) ou junto do
+dashboard do administrador, que usa contagens parecidas.
+
+## Busca de dados no frontend: SWR ou TanStack Query
+
+**Situação:** a ideia de usar o SWR surgiu durante a change `upload-imagens`.
+O frontend já usa o **TanStack Query** (`@tanstack/react-query` v5) em 12
+arquivos (`useQuery`, `useMutation`, `useQueries`), e o
+`docs/CONVENCOES.md` o lista como stack fixa. Ficaram fora dele:
+
+- a sessão (`GET /me`), carregada à mão no `AuthProvider`, com estado
+  próprio e um `refreshSession` chamado depois de trocar a foto;
+- as cidades do IBGE (`lib/ibge.ts`), com cache manual num `Map` e
+  `useEffect` no `CityAutocomplete`.
+
+**Problema real (precisar de F5):** a revalidação está desligada na
+configuração global (`frontend/src/lib/query-client.ts`, desde a fundação
+do frontend): `refetchOnWindowFocus: false` e `staleTime: 30_000`, sem
+`refetchInterval` em nenhuma query. As ações da própria pessoa atualizam a
+tela (cada mutation invalida as queries certas), mas o que **a outra
+instituição** faz (pedido novo, aceite, recebimento) só aparece com F5, ou
+navegando depois de 30 s.
+
+**Comparação:** os dois seguem o padrão _stale-while-revalidate_ por
+padrão (cache, revalidação ao focar a janela e ao montar, deduplicação). O
+SWR é menor e mais simples para leitura. O TanStack Query tem mais para
+escrita (`useMutation`, `invalidateQueries`, `setQueryData`, que o perfil já
+usa) e o `queryClient.clear()` do logout. Trocar de biblioteca com a mesma
+configuração manteria o problema; trocar exigiria ainda reescrever as 12
+telas e mudar a convenção.
+
+**Correção proposta (independe da escolha):**
+
+- `refetchOnWindowFocus: true` e `staleTime` baixo (ex.: 5 s) no
+  `query-client.ts`.
+- `refetchInterval` (ex.: 30 s) nas telas em que a outra parte age: lista e
+  detalhe de pedidos e contadores do menu.
+- Testar com duas sessões (entidade e estabelecimento) em navegadores
+  diferentes.
+
+**Recomendação:** manter o TanStack Query, aplicar a correção acima e levar
+para ele o que ficou de fora. A sessão vira uma query (`['me']`), e a troca de foto passa a ser um
+`invalidateQueries(['me'])` em vez do `refreshSession`. As cidades viram uma
+query por UF com `staleTime: Infinity`, no lugar do `Map`. O `401` do `/me`
+continua sendo o estado "sem sessão", então a rota não muda.
+
+**O que decidir:** SWR ou TanStack Query. Se for SWR, atualizar o
+`docs/CONVENCOES.md` antes e migrar tudo de uma vez, para não conviverem
+dois caches.
+
+**Quando:** a correção da revalidação já entrou (branch
+`fix/revalidacao-queries`): `staleTime` de 5 s, revalidação ao focar a
+janela e `refetchInterval` de 30 s na lista, no detalhe e nos contadores de
+pedidos. A migração da sessão e das cidades fica para a 4.4
+(`exclusao-propria-conta`), que já mexe na sessão para revogá-la. Ela não
+corrige nenhum problema visível hoje: traz a revalidação da sessão ao focar
+a janela (cabeçalho desatualizado após editar o perfil em outra aba) e a
+nova tentativa com estado de erro nas cidades (hoje, uma falha do IBGE
+mostra a lista vazia sem aviso). Se a falha do IBGE incomodar antes, corrigir
+só as cidades, sem tocar na sessão.
+
 ## Retenção do registro de acesso (`access_log`)
 
 **Situação:** desde a change `papel-administrador`, toda requisição à API é
@@ -71,10 +165,38 @@ requisição.
 (tarefa diária no módulo `jobs/`, a partir da 6.1, apagando por
 `createdAt`, que já tem índice). Registrar a decisão em `docs/REQUISITOS.md`.
 
+## "Hoje" do feed no fuso UTC
+
+**Situação:** o feed, o detalhe do alimento e o pedido consideram vencido o
+alimento com validade anterior a `startOfTodayUtc()` (`foods/food-dates.ts`),
+que usa o dia em UTC. Entre 21:00 e 23:59 de Brasília o dia UTC já é o
+seguinte, então o alimento que vence naquele dia some do feed e recusa pedido
+três horas antes. A tarefa de expiração da 6.1 (RF72, DT66) usa o dia de
+Brasília, então trata o mesmo alimento como válido até a meia-noite.
+
+**O que decidir:** se o feed passa a usar o dia de Brasília
+(`startOfTodayInBrasiliaUtc()`, criado na 6.1), alinhando com a RN19 e a
+tarefa. Retomar na 7.1 ou na 7.2.
+
+## Versão do Node no build (Nixpacks)
+
+**Situação:** o Nixpacks está fixado em Node 22.13.1
+(`nixpkgsArchive` em `backend/nixpacks.toml`), mas o
+`@thallesp/nestjs-better-auth@2.7.0` exige `>=22.22.1`. Hoje o build só
+mostra o aviso `EBADENGINE` e a API funciona.
+
+**O que fazer:** subir o `nixpkgsArchive` para um que traga Node 22.22.1
+ou mais novo, validar o build ARM64 no Coolify e atualizar a linha do Node
+em `docs/INFRAESTRUTURA.md`.
+
+**Quando:** numa branch própria, antes do deploy de produção (7.3), ou
+antes se o aviso virar erro.
+
 ## Antes de tornar o repositório público
 
 **Situação:** há a intenção de tornar o repositório público no GitHub.
 
 **O que fazer antes:**
+
 - Conferir se nenhum segredo (chaves, senhas, `.env`) entrou no histórico do git. Se entrou, trocar o segredo no serviço; apagar do histórico não basta.
 - Revisar os `.env.example`.

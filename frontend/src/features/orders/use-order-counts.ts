@@ -1,13 +1,21 @@
 import { useQueries } from '@tanstack/react-query';
 
 import { ORDER_STATUSES, type OrderStatusName } from '@/features/orders/order-status';
-import { listOrders } from '@/features/orders/orders-api';
+import { listOrders, ORDERS_REFETCH_INTERVAL } from '@/features/orders/orders-api';
+import { DEFAULT_PAGE_SIZE } from '@/lib/pagination';
 
-export function useOrderCounts(): Record<OrderStatusName, number | undefined> {
+export function useOrderCounts(
+  search = '',
+  beneficiaryEntityId?: number,
+  enabled = true,
+): Record<OrderStatusName, number | undefined> {
   const results = useQueries({
     queries: ORDER_STATUSES.map((status) => ({
-      queryKey: ['orders', 'count', status],
-      queryFn: () => listOrders({ status, page: 1, pageSize: 1 }),
+      queryKey: ['orders', 'count', status, search, beneficiaryEntityId],
+      queryFn: () =>
+        listOrders({ status, page: 1, pageSize: DEFAULT_PAGE_SIZE, search, beneficiaryEntityId }),
+      refetchInterval: ORDERS_REFETCH_INTERVAL,
+      enabled,
     })),
   });
 

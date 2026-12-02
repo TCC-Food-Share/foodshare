@@ -6,14 +6,21 @@ import {
   LockIcon,
   MapPinIcon,
 } from 'lucide-react';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import type { Control } from 'react-hook-form';
 import { useFormContext, useWatch } from 'react-hook-form';
 
 import { CityAutocomplete } from '@/components/city-autocomplete';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
+import {
+  FormControl,
+  FormDescription,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { MaskedInput } from '@/components/ui/masked-input';
@@ -25,26 +32,21 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
+import { UserAvatar } from '@/components/user-avatar';
 import type { InstitutionRole } from '@/features/auth/auth-context';
+import { ImagePicker } from '@/features/files/image-picker';
 import type { ProfileResponse } from '@/features/profile/profile-api';
 import type { ProfileFormInput } from '@/features/profile/profile-schema';
+import { initials } from '@/lib/format';
 import { CEP_MASK, phoneMaskFor, phoneModify } from '@/lib/masks';
 import { UFS } from '@/lib/validation';
 import { lookupCep } from '@/lib/viacep';
+import { WHATSAPP_REMINDER_NOTICE } from '@/lib/whatsapp';
 
 const ROLE_LABEL: Record<InstitutionRole, string> = {
   establishment: 'Estabelecimento',
   beneficiary: 'Entidade beneficiária',
 };
-
-function initials(name: string): string {
-  return name
-    .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase() ?? '')
-    .join('');
-}
 
 function LockedField({ label, value }: { label: string; value: string }) {
   return (
@@ -72,6 +74,8 @@ export function ProfileForm({
   submitting,
   onCancel,
   onSubmit,
+  submitDisabled = false,
+  children,
 }: {
   control: Control<ProfileFormInput>;
   data: ProfileResponse;
@@ -79,6 +83,8 @@ export function ProfileForm({
   submitting: boolean;
   onCancel: () => void;
   onSubmit: () => void;
+  submitDisabled?: boolean;
+  children?: ReactNode;
 }) {
   const form = useFormContext<ProfileFormInput>();
   const [cepStatus, setCepStatus] = useState<CepStatus>('idle');
@@ -111,17 +117,7 @@ export function ProfileForm({
     <div className="flex flex-col gap-6">
       <Card>
         <CardContent className="flex items-center gap-4">
-          {data.user.image ? (
-            <img
-              src={data.user.image}
-              alt=""
-              className="size-14 rounded-full object-cover shadow-sm"
-            />
-          ) : (
-            <div className="bg-primary text-primary-foreground flex size-14 items-center justify-center rounded-full text-lg font-medium shadow-sm">
-              {initials(data.companyName)}
-            </div>
-          )}
+          <UserAvatar image={data.user.image} name={data.companyName} className="size-14 text-lg" />
           <div className="flex flex-1 flex-col gap-1">
             <div className="flex items-center gap-2">
               <span className="text-lg font-semibold">{data.companyName}</span>
@@ -142,26 +138,47 @@ export function ProfileForm({
 
       <Card>
         <CardContent className="flex flex-col gap-4">
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:gap-4">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:gap-4">
             <div className="flex-1">
               <LockedField label="Razão social" value={data.companyName} />
             </div>
-            <div className="flex-1">
-              <LockedField label="Nome fantasia" value={data.tradeName ?? ''} />
-            </div>
+            <FormField
+              control={control}
+              name="tradeName"
+              render={({ field }) => (
+                <FormItem className="flex-1">
+                  <FormLabel>
+                    Nome fantasia{' '}
+                    <span className="text-muted-foreground font-normal">(opcional)</span>
+                  </FormLabel>
+                  <FormControl>
+                    <Input autoComplete="organization" maxLength={200} {...field} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
           </div>
           <FormField
             control={control}
             name="image"
             render={({ field }) => (
               <FormItem>
-                <FormLabel>URL da imagem/logotipo</FormLabel>
+                <FormLabel>Foto de perfil</FormLabel>
                 <FormControl>
-                  <Input
-                    placeholder="https://…"
-                    autoComplete="off"
-                    {...field}
-                    value={field.value ?? ''}
+                  <ImagePicker
+                    name={field.name}
+                    value={field.value}
+                    onChange={(file) => {
+                      form.clearErrors('image');
+                      field.onChange(file);
+                    }}
+                    onReject={(message) => form.setError('image', { message })}
+                    onBlur={field.onBlur}
+                    currentUrl={data.user.image}
+                    fallback={
+                      <span className="text-lg font-medium">{initials(data.companyName)}</span>
+                    }
                   />
                 </FormControl>
                 <FormMessage />
@@ -212,6 +229,7 @@ export function ProfileForm({
                       onBlur={field.onBlur}
                     />
                   </FormControl>
+                  <FormDescription className="text-xs">{WHATSAPP_REMINDER_NOTICE}</FormDescription>
                   <FormMessage />
                 </FormItem>
               )}
@@ -227,7 +245,19 @@ export function ProfileForm({
             </CardTitle>
           </CardHeader>
           <CardContent className="flex flex-col gap-4">
-            <LockedField label="Nome" value={data.user.name} />
+            <FormField
+              control={control}
+              name="name"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Nome</FormLabel>
+                  <FormControl>
+                    <Input autoComplete="name" maxLength={200} {...field} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
             <LockedField label="E-mail" value={data.user.email} />
             <FormField
               control={control}
@@ -425,11 +455,18 @@ export function ProfileForm({
         </CardContent>
       </Card>
 
+      {children}
+
       <div className="flex gap-3">
         <Button type="button" variant="outline" className="flex-1" onClick={onCancel}>
           Cancelar
         </Button>
-        <Button type="button" className="flex-1" disabled={submitting} onClick={onSubmit}>
+        <Button
+          type="button"
+          className="flex-1"
+          disabled={submitting || submitDisabled}
+          onClick={onSubmit}
+        >
           {submitting && <Loader2Icon className="animate-spin" />}
           {submitting ? 'Salvando…' : 'Salvar alterações'}
         </Button>

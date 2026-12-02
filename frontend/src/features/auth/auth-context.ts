@@ -7,7 +7,7 @@ export type Role = 'establishment' | 'beneficiary' | 'administrator';
 
 export type InstitutionRole = Exclude<Role, 'administrator'>;
 
-export type AuthStatus = 'loading' | 'authenticated' | 'unauthenticated';
+export type AuthStatus = 'loading' | 'authenticated' | 'unauthenticated' | 'error';
 
 export interface AuthContextValue {
   status: AuthStatus;
@@ -15,6 +15,10 @@ export interface AuthContextValue {
   role: Role | null;
   signIn: (email: string, password: string) => Promise<void>;
   signOut: () => Promise<void>;
+  // Clears the local session only, for when the server already ended it (account deletion).
+  endSession: () => void;
+  refreshSession: () => Promise<void>;
+  retrySession: () => void;
 }
 
 export const AuthContext = createContext<AuthContextValue | null>(null);

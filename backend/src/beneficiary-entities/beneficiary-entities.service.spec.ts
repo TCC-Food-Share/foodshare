@@ -1,13 +1,16 @@
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
-import { ConflictException, NotFoundException } from '@nestjs/common';
+import { NotFoundException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 
 import { Prisma } from '../../generated/prisma/client';
-import { BETTER_AUTH } from '../auth/better-auth.token';
+import type { ValidatedImage } from '../files/image-file.pipe';
+import { ImageStorageService } from '../files/image-storage.service';
+import { INSTITUTION_KIND } from '../institutions/institution-kind';
+import { InstitutionRegistrationService } from '../institutions/institution-registration.service';
+import { publicDuplicateConflict } from '../institutions/institution-uniqueness.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { BeneficiaryEntitiesService } from './beneficiary-entities.service';
 import { CreateBeneficiaryEntityDto } from './dto/create-beneficiary-entity.dto';
-import { UpdateBeneficiaryEntityDto } from './dto/update-beneficiary-entity.dto';
 
 describe('BeneficiaryEntitiesService', () => {
   const dto: CreateBeneficiaryEntityDto = {
@@ -31,15 +34,17 @@ describe('BeneficiaryEntitiesService', () => {
     },
   };
 
-  const authMock = {
-    api: {
-      signUpEmail:
-        jest.fn<
-          (args: {
-            body: Record<string, unknown>;
-          }) => Promise<{ token: string | null; user: { id: string } }>
-        >(),
-    },
+  const image: ValidatedImage = { buffer: Buffer.from([0xff, 0xd8, 0xff]), type: 'jpeg' };
+
+  const storageMock = {
+    store: jest.fn<(folder: string, image: ValidatedImage) => Promise<string>>(),
+    removeQuietly: jest.fn<(key: string) => Promise<void>>(),
+    toUrl: (key: string | null | undefined) => (key ? `https://api.test/files/${key}` : null),
+  };
+
+  const registrationMock = {
+    register: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
+    update: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
   };
 
   const tx = {
@@ -66,7 +71,15 @@ describe('BeneficiaryEntitiesService', () => {
     beneficiaryEntity: {
       findUnique: jest.fn<(args: { where: Record<string, unknown> }) => Promise<unknown>>(),
       findFirst: jest.fn<(args: { where: Record<string, unknown> }) => Promise<unknown>>(),
+      findMany:
+        jest.fn<
+          (args: {
+            where: Record<string, unknown>;
+            select: Record<string, unknown>;
+          }) => Promise<unknown>
+        >(),
     },
+    $queryRaw: jest.fn<(sql: Prisma.Sql) => Promise<unknown>>(),
   };
 
   let service: BeneficiaryEntitiesService;
@@ -81,6 +94,8 @@ describe('BeneficiaryEntitiesService', () => {
     prismaMock.beneficiaryEntity.findUnique.mockResolvedValue(null);
     prismaMock.beneficiaryEntity.findFirst.mockResolvedValue(null);
     prismaMock.role.findUniqueOrThrow.mockResolvedValue({ id: 2, name: 'BeneficiaryEntity' });
+    storageMock.store.mockResolvedValue('users/new.jpg');
+    storageMock.removeQuietly.mockResolvedValue(undefined);
 
     const moduleRef = await Test.createTestingModule({
       providers: [
@@ -89,170 +104,16 @@ describe('BeneficiaryEntitiesService', () => {
           provide: PrismaService,
           useValue: { $transaction: transaction, ...prismaMock },
         },
-        { provide: BETTER_AUTH, useValue: authMock },
+        { provide: InstitutionRegistrationService, useValue: registrationMock },
+        { provide: ImageStorageService, useValue: storageMock },
       ],
     }).compile();
 
     service = moduleRef.get(BeneficiaryEntitiesService);
   });
 
-  function mockSuccessfulCreation(userId = '20') {
-    authMock.api.signUpEmail.mockResolvedValue({ token: null, user: { id: userId } });
-    tx.address.create.mockResolvedValue({ id: 10, ...dto.address, complement: null });
-    tx.beneficiaryEntity.create.mockResolvedValue({
-      id: 30,
-      companyName: dto.companyName,
-      tradeName: dto.tradeName,
-      cnpj: dto.cnpj,
-      institutionalEmail: dto.institutionalEmail,
-      institutionalPhone: dto.institutionalPhone,
-      description: dto.description,
-      user: {
-        id: Number(userId),
-        name: dto.name,
-        email: dto.email,
-        personalPhone: dto.personalPhone,
-      },
-      address: { id: 10, ...dto.address, complement: null },
-    });
-  }
-
-  it('creates the user via better-auth and the address/beneficiary entity in a transaction', async () => {
-    mockSuccessfulCreation();
-
-    const result = await service.create(dto);
-
-    expect(authMock.api.signUpEmail).toHaveBeenCalledWith({
-      body: {
-        name: dto.name,
-        email: dto.email,
-        password: dto.password,
-        personalPhone: dto.personalPhone,
-        roleId: 2,
-      },
-    });
-    expect(transaction).toHaveBeenCalledTimes(1);
-    expect(tx.address.create).toHaveBeenCalledTimes(1);
-    expect(tx.beneficiaryEntity.create).toHaveBeenCalledTimes(1);
-    expect(result.id).toBe(30);
-    expect(result.user.email).toBe(dto.email);
-  });
-
-  it('converts the user id (string, from better-auth) to a number before using it', async () => {
-    mockSuccessfulCreation('42');
-
-    await service.create(dto);
-
-    expect(tx.beneficiaryEntity.create).toHaveBeenCalledWith(
-      expect.objectContaining({ data: expect.objectContaining({ userId: 42 }) }),
-    );
-  });
-
-  it('never returns the password (hash or plain text) in the response', async () => {
-    mockSuccessfulCreation();
-
-    const result = await service.create(dto);
-    const serialized = JSON.stringify(result);
-
-    expect(result).not.toHaveProperty('password');
-    expect(result.user).not.toHaveProperty('password');
-    expect(serialized).not.toContain(dto.password);
-  });
-
-  it('throws ConflictException with fields: ["cnpj"] when only the CNPJ is already registered', async () => {
-    prismaMock.beneficiaryEntity.findUnique.mockImplementation(({ where }) =>
-      Promise.resolve('cnpj' in where ? { id: 99 } : null),
-    );
-
-    await expect(service.create(dto)).rejects.toMatchObject({
-      response: { fields: ['cnpj'] },
-    });
-    expect(authMock.api.signUpEmail).not.toHaveBeenCalled();
-  });
-
-  it('throws ConflictException with every duplicate field in a single response', async () => {
-    prismaMock.user.findUnique.mockImplementation(({ where }) =>
-      Promise.resolve('personalPhone' in where ? { id: 88 } : null),
-    );
-    prismaMock.beneficiaryEntity.findUnique.mockImplementation(({ where }) =>
-      Promise.resolve('institutionalEmail' in where ? { id: 99 } : null),
-    );
-
-    await expect(service.create(dto)).rejects.toMatchObject({
-      response: { fields: ['institutionalEmail', 'personal'] },
-    });
-    expect(authMock.api.signUpEmail).not.toHaveBeenCalled();
-  });
-
-  it('does not reveal whether the personal email or the personal phone is the duplicate', async () => {
-    prismaMock.user.findUnique.mockImplementation(({ where }) =>
-      Promise.resolve('email' in where ? { id: 77 } : null),
-    );
-
-    await expect(service.create(dto)).rejects.toMatchObject({
-      response: { fields: ['personal'], message: 'Personal email or phone is already registered.' },
-    });
-  });
-
-  it('collapses duplicate personal email and personal phone into a single "personal" entry', async () => {
-    prismaMock.user.findUnique.mockResolvedValue({ id: 77 });
-
-    await expect(service.create(dto)).rejects.toMatchObject({
-      response: { fields: ['personal'] },
-    });
-  });
-
-  it('proceeds with creation when no field is duplicated', async () => {
-    mockSuccessfulCreation();
-
-    await service.create(dto);
-
-    expect(transaction).toHaveBeenCalledTimes(1);
-  });
-
-  it('throws ConflictException when better-auth rejects signUpEmail', async () => {
-    authMock.api.signUpEmail.mockRejectedValue(new Error('email already in use'));
-
-    await expect(service.create(dto)).rejects.toBeInstanceOf(ConflictException);
-    expect(transaction).not.toHaveBeenCalled();
-  });
-
-  it('removes the user as compensation if the 2nd step fails after the user was created', async () => {
-    authMock.api.signUpEmail.mockResolvedValue({ token: null, user: { id: '20' } });
-    const unexpectedError = new Error('connection failure');
-    transaction.mockImplementation(() => {
-      throw unexpectedError;
-    });
-
-    await expect(service.create(dto)).rejects.toBe(unexpectedError);
-    expect(prismaMock.user.delete).toHaveBeenCalledWith({ where: { id: 20 } });
-  });
-
-  it('throws ConflictException when Prisma reports P2002 in the 2nd step, and still removes the orphan user', async () => {
-    authMock.api.signUpEmail.mockResolvedValue({ token: null, user: { id: '21' } });
-    transaction.mockImplementation(() => {
-      throw new Prisma.PrismaClientKnownRequestError('Unique constraint failed', {
-        code: 'P2002',
-        clientVersion: 'test',
-      });
-    });
-
-    await expect(service.create(dto)).rejects.toBeInstanceOf(ConflictException);
-    expect(prismaMock.user.delete).toHaveBeenCalledWith({ where: { id: 21 } });
-  });
-
-  it('propagates other 2nd-step errors without converting them', async () => {
-    authMock.api.signUpEmail.mockResolvedValue({ token: null, user: { id: '22' } });
-    const unexpectedError = new Error('connection failure');
-    transaction.mockImplementation(() => {
-      throw unexpectedError;
-    });
-
-    await expect(service.create(dto)).rejects.toBe(unexpectedError);
-  });
-
-  describe('update', () => {
-    const existingEntity = {
+  describe('create and update (delegated to the institution core)', () => {
+    const record = {
       id: 30,
       userId: 20,
       addressId: 10,
@@ -262,33 +123,52 @@ describe('BeneficiaryEntitiesService', () => {
       institutionalEmail: dto.institutionalEmail,
       institutionalPhone: dto.institutionalPhone,
       description: dto.description,
+      user: {
+        id: 20,
+        name: dto.name,
+        email: dto.email,
+        personalPhone: dto.personalPhone,
+        image: 'users/new.png',
+        password: 'hash',
+      },
+      address: { id: 10, ...dto.address, complement: null },
     };
 
-    function mockUpdatedResult(overrides: Partial<typeof existingEntity> = {}) {
-      const merged = { ...existingEntity, ...overrides };
-      tx.beneficiaryEntity.update.mockResolvedValue({
-        ...merged,
-        user: { id: 20, name: dto.name, email: dto.email, personalPhone: dto.personalPhone },
-        address: { id: 10, ...dto.address, complement: null },
-      });
-    }
+    it('registers through the core with the public duplicate message', async () => {
+      registrationMock.register.mockResolvedValue(record);
 
-    it('updates only the field sent (description)', async () => {
-      prismaMock.beneficiaryEntity.findUnique.mockResolvedValue(existingEntity);
-      mockUpdatedResult({ description: 'New description' });
-      const updateDto: UpdateBeneficiaryEntityDto = { description: 'New description' };
+      const result = await service.create(dto, image);
 
-      const result = await service.update(20, updateDto);
-
-      expect(tx.user.update).not.toHaveBeenCalled();
-      expect(tx.address.update).not.toHaveBeenCalled();
-      expect(tx.beneficiaryEntity.update).toHaveBeenCalledWith(
-        expect.objectContaining({
-          where: { id: 30 },
-          data: { description: 'New description' },
-        }),
+      expect(registrationMock.register).toHaveBeenCalledWith(
+        INSTITUTION_KIND.BENEFICIARY_ENTITY,
+        dto,
+        image,
+        {
+          conflict: publicDuplicateConflict,
+        },
       );
-      expect(result.description).toBe('New description');
+      expect(result.id).toBe(30);
+      expect(result.user.image).toBe('https://api.test/files/users/new.png');
+      expect(JSON.stringify(result)).not.toContain('hash');
+    });
+
+    it('updates the beneficiary entity of the authenticated user through the core', async () => {
+      prismaMock.beneficiaryEntity.findUnique.mockResolvedValue(record);
+      registrationMock.update.mockResolvedValue({ ...record, description: 'New' });
+
+      const result = await service.update(20, { description: 'New' }, image);
+
+      expect(prismaMock.beneficiaryEntity.findUnique).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { userId: 20 } }),
+      );
+      expect(registrationMock.update).toHaveBeenCalledWith(
+        INSTITUTION_KIND.BENEFICIARY_ENTITY,
+        record,
+        { description: 'New' },
+        image,
+        { conflict: publicDuplicateConflict },
+      );
+      expect(result.description).toBe('New');
     });
 
     it('throws NotFoundException when the authenticated user has no beneficiary entity', async () => {
@@ -297,74 +177,148 @@ describe('BeneficiaryEntitiesService', () => {
       await expect(service.update(999, { description: 'x' })).rejects.toBeInstanceOf(
         NotFoundException,
       );
+      expect(registrationMock.update).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('public listing and profile (RF10, RF12, RF13, RN35, RN36)', () => {
+    const sqlText = (sql: Prisma.Sql): string => sql.strings.join(' ');
+
+    const publicRow = (overrides: Record<string, unknown> = {}) => ({
+      id: 7,
+      tradeName: 'Good Taste',
+      companyName: 'Good Taste Ltd',
+      description: 'Public description',
+      user: { image: 'users/seven.png' },
+      address: { city: 'Birigui', state: 'SP' },
+      ...overrides,
     });
 
-    it('throws ConflictException when institutionalPhone is already used by another entity', async () => {
-      prismaMock.beneficiaryEntity.findUnique.mockResolvedValue(existingEntity);
-      prismaMock.beneficiaryEntity.findFirst.mockImplementation(({ where }) =>
-        Promise.resolve('institutionalPhone' in where ? { id: 99 } : null),
+    beforeEach(() => {
+      prismaMock.$queryRaw.mockImplementation((sql: Prisma.Sql) =>
+        Promise.resolve(
+          sqlText(sql).includes('count(*)') ? [{ count: BigInt(2) }] : [{ id: 8 }, { id: 7 }],
+        ),
+      );
+      prismaMock.beneficiaryEntity.findMany.mockResolvedValue([
+        publicRow(),
+        publicRow({ id: 8, tradeName: null, companyName: 'Aurora Market Ltd' }),
+      ]);
+    });
+
+    it('returns only the public keys of each item, in the page order', async () => {
+      const result = await service.listPublic({});
+
+      expect(result).toEqual({
+        data: [
+          {
+            id: 8,
+            name: 'Aurora Market Ltd',
+            image: 'https://api.test/files/users/seven.png',
+            city: 'Birigui',
+            state: 'SP',
+          },
+          {
+            id: 7,
+            name: 'Good Taste',
+            image: 'https://api.test/files/users/seven.png',
+            city: 'Birigui',
+            state: 'SP',
+          },
+        ],
+        total: 2,
+        page: 1,
+        pageSize: 10,
+      });
+      for (const item of result.data) {
+        expect(Object.keys(item).sort()).toEqual(['city', 'id', 'image', 'name', 'state']);
+      }
+    });
+
+    it('hydrates with the public select only', async () => {
+      await service.listPublic({});
+
+      const args = prismaMock.beneficiaryEntity.findMany.mock.calls[0][0];
+      expect(Object.keys(args.select).sort()).toEqual(
+        ['address', 'companyName', 'description', 'id', 'tradeName', 'user'].sort(),
+      );
+    });
+
+    it('filters out deleted and unconfirmed institutions in SQL', async () => {
+      await service.listPublic({});
+
+      const text = sqlText(prismaMock.$queryRaw.mock.calls[0][0]);
+      expect(text).toContain('i.deleted = false');
+      expect(text).toContain('u."emailVerified" = true');
+    });
+
+    it('applies the requested page', async () => {
+      const result = await service.listPublic({ page: 3, pageSize: 20 });
+
+      expect(result.page).toBe(3);
+      expect(result.pageSize).toBe(20);
+      const idQuery = prismaMock.$queryRaw.mock.calls
+        .map((call) => call[0])
+        .find((sql) => !sqlText(sql).includes('count(*)'))!;
+      expect(idQuery.values.slice(-2)).toEqual([20, 40]);
+    });
+
+    it('skips hydration when the page is empty', async () => {
+      prismaMock.$queryRaw.mockImplementation((sql: Prisma.Sql) =>
+        Promise.resolve(sqlText(sql).includes('count(*)') ? [{ count: BigInt(0) }] : []),
       );
 
-      await expect(service.update(20, { institutionalPhone: '18977777777' })).rejects.toMatchObject(
-        { response: { fields: ['institutionalPhone'] } },
+      const result = await service.listPublic({ search: 'nothing' });
+
+      expect(result).toEqual({ data: [], total: 0, page: 1, pageSize: 10 });
+      expect(prismaMock.beneficiaryEntity.findMany).not.toHaveBeenCalled();
+    });
+
+    it('returns the public profile with description and nothing else', async () => {
+      prismaMock.beneficiaryEntity.findFirst.mockResolvedValue(publicRow());
+
+      const profile = await service.findPublic(7);
+
+      expect(profile).toEqual({
+        id: 7,
+        name: 'Good Taste',
+        image: 'https://api.test/files/users/seven.png',
+        description: 'Public description',
+        city: 'Birigui',
+        state: 'SP',
+      });
+      expect(Object.keys(profile).sort()).toEqual([
+        'city',
+        'description',
+        'id',
+        'image',
+        'name',
+        'state',
+      ]);
+    });
+
+    it('falls back to the company name without a trade name', async () => {
+      prismaMock.beneficiaryEntity.findFirst.mockResolvedValue(publicRow({ tradeName: null }));
+
+      expect((await service.findPublic(7)).name).toBe('Good Taste Ltd');
+    });
+
+    it('looks the profile up only among public institutions', async () => {
+      prismaMock.beneficiaryEntity.findFirst.mockResolvedValue(publicRow());
+
+      await service.findPublic(7);
+
+      expect(prismaMock.beneficiaryEntity.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 7, deleted: false, user: { emailVerified: true } },
+        }),
       );
-      expect(tx.beneficiaryEntity.update).not.toHaveBeenCalled();
     });
 
-    it('excludes the entity itself from the uniqueness check', async () => {
-      prismaMock.beneficiaryEntity.findUnique.mockResolvedValue(existingEntity);
-      mockUpdatedResult();
+    it('responds not found for a deleted, unconfirmed or missing institution', async () => {
+      prismaMock.beneficiaryEntity.findFirst.mockResolvedValue(null);
 
-      await service.update(20, { institutionalEmail: dto.institutionalEmail });
-
-      expect(prismaMock.beneficiaryEntity.findFirst).toHaveBeenCalledWith({
-        where: { institutionalEmail: dto.institutionalEmail, NOT: { id: 30 } },
-      });
-    });
-
-    it('updates address only when the full sub-object is sent', async () => {
-      prismaMock.beneficiaryEntity.findUnique.mockResolvedValue(existingEntity);
-      mockUpdatedResult();
-
-      await service.update(20, { address: dto.address });
-
-      expect(tx.address.update).toHaveBeenCalledWith({
-        where: { id: 10 },
-        data: {
-          postalCode: dto.address.postalCode,
-          street: dto.address.street,
-          number: dto.address.number,
-          complement: dto.address.complement,
-          city: dto.address.city,
-          state: dto.address.state,
-        },
-      });
-    });
-
-    it('returns the updated data without the password', async () => {
-      prismaMock.beneficiaryEntity.findUnique.mockResolvedValue(existingEntity);
-      mockUpdatedResult();
-
-      const result = await service.update(20, { description: 'New description' });
-      const serialized = JSON.stringify(result);
-
-      expect(result).not.toHaveProperty('password');
-      expect(result.user).not.toHaveProperty('password');
-      expect(serialized).not.toContain(dto.password);
-    });
-
-    it('throws ConflictException when Prisma reports P2002 during the update transaction', async () => {
-      prismaMock.beneficiaryEntity.findUnique.mockResolvedValue(existingEntity);
-      tx.beneficiaryEntity.update.mockImplementation(() => {
-        throw new Prisma.PrismaClientKnownRequestError('Unique constraint failed', {
-          code: 'P2002',
-          clientVersion: 'test',
-        });
-      });
-
-      await expect(
-        service.update(20, { institutionalEmail: 'new@test.com' }),
-      ).rejects.toBeInstanceOf(ConflictException);
+      await expect(service.findPublic(99)).rejects.toBeInstanceOf(NotFoundException);
     });
   });
 });

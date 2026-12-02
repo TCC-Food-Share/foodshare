@@ -1,7 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
 import { Navigate, useSearchParams } from 'react-router-dom';
 
+import { PageSizeSelect } from '@/components/page-size-select';
 import { PaginationBar } from '@/components/pagination-bar';
+import { SearchInput } from '@/components/search-input';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -14,13 +16,15 @@ import {
   ORDER_STATUSES,
   type OrderStatusName,
 } from '@/features/orders/order-status';
-import { listOrders, type Order } from '@/features/orders/orders-api';
+import { listOrders, type Order, ORDERS_REFETCH_INTERVAL } from '@/features/orders/orders-api';
 import { OrdersEmptyState } from '@/features/orders/orders-empty-state';
 import { OrdersTable } from '@/features/orders/orders-table';
 import { useOrderCounts } from '@/features/orders/use-order-counts';
 import { cn } from '@/lib/cn';
+import { DEFAULT_PAGE_SIZE, parsePageSize } from '@/lib/pagination';
 
-const ORDERS_PAGE_SIZE = 10;
+const SEARCH_MAX_LENGTH = 100;
+
 const DEFAULT_STATUS: OrderStatusName = ORDER_STATUS.PENDING;
 
 const PAGE_COPY = {
@@ -34,39 +38,51 @@ const PAGE_COPY = {
   },
 };
 
-function ordersUrl(status: OrderStatusName, page: number): string {
-  const query = `status=${encodeURIComponent(status)}`;
-  return page > 1 ? `/pedidos?${query}&page=${page}` : `/pedidos?${query}`;
+function ordersParams(status: OrderStatusName, page: number, pageSize: number, search: string) {
+  return {
+    status,
+    ...(search && { search }),
+    ...(page > 1 && { page: String(page) }),
+    ...(pageSize !== DEFAULT_PAGE_SIZE && { pageSize: String(pageSize) }),
+  };
 }
 
 export function OrdersPage() {
   const { role } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
-  const counts = useOrderCounts();
 
   const statusParam = searchParams.get('status');
   const status = isOrderStatus(statusParam) ? statusParam : DEFAULT_STATUS;
   const pageParam = Number(searchParams.get('page'));
   const page = Number.isInteger(pageParam) && pageParam > 1 ? pageParam : 1;
+  const pageSize = parsePageSize(searchParams.get('pageSize'));
+  const search = (searchParams.get('search') ?? '').slice(0, SEARCH_MAX_LENGTH).trim();
+  const counts = useOrderCounts(search);
 
   const query = useQuery({
-    queryKey: ['orders', 'list', { status, page }],
-    queryFn: () => listOrders({ status, page, pageSize: ORDERS_PAGE_SIZE }),
+    queryKey: ['orders', 'list', { status, page, pageSize, search }],
+    queryFn: () => listOrders({ status, page, pageSize, search }),
+    refetchInterval: ORDERS_REFETCH_INTERVAL,
   });
 
   const copy = PAGE_COPY[role === 'establishment' ? 'establishment' : 'beneficiary'];
 
   function changeStatus(next: string) {
-    if (isOrderStatus(next)) setSearchParams({ status: next });
+    if (isOrderStatus(next)) setSearchParams(ordersParams(next, 1, pageSize, search));
   }
 
   function goToPage(nextPage: number) {
-    setSearchParams(nextPage > 1 ? { status, page: String(nextPage) } : { status });
+    setSearchParams(ordersParams(status, nextPage, pageSize, search));
   }
 
   if (query.data && query.data.data.length === 0 && query.data.total > 0 && page > 1) {
-    const lastPage = Math.ceil(query.data.total / ORDERS_PAGE_SIZE);
-    return <Navigate replace to={ordersUrl(status, lastPage)} />;
+    const lastPage = Math.ceil(query.data.total / pageSize);
+    const params = new URLSearchParams(ordersParams(status, lastPage, pageSize, search));
+    return <Navigate replace to={`/pedidos?${params.toString()}`} />;
+  }
+
+  function changeSearch(next: string) {
+    setSearchParams(ordersParams(status, 1, pageSize, next));
   }
 
   return (
@@ -75,6 +91,17 @@ export function OrdersPage() {
         <h1 className="text-foreground text-2xl font-bold">{copy.title}</h1>
         <p className="text-muted-foreground text-sm">{copy.subtitle}</p>
       </div>
+
+      <SearchInput
+        value={search}
+        onSearch={changeSearch}
+        placeholder={
+          role === 'establishment'
+            ? 'Buscar por alimento ou data do pedido...'
+            : 'Buscar por alimento, estabelecimento ou data do pedido...'
+        }
+        className="sm:max-w-md"
+      />
 
       <Tabs value={status} onValueChange={changeStatus} className="gap-4">
         <TabsList variant="line" aria-label="Pedidos por status">
@@ -118,7 +145,12 @@ export function OrdersPage() {
           )}
 
           {query.data && query.data.data.length === 0 && (
-            <OrdersEmptyState status={status} role={role} />
+            <OrdersEmptyState
+              status={status}
+              role={role}
+              search={search}
+              onClearSearch={() => changeSearch('')}
+            />
           )}
 
           {query.data && query.data.data.length > 0 && (
@@ -126,8 +158,11 @@ export function OrdersPage() {
               orders={query.data.data}
               total={query.data.total}
               page={page}
+              pageSize={pageSize}
               role={role}
+              status={status}
               onPageChange={goToPage}
+              onPageSizeChange={(next) => setSearchParams(ordersParams(status, 1, next, search))}
             />
           )}
         </TabsContent>
@@ -140,24 +175,39 @@ interface OrdersListProps {
   orders: Order[];
   total: number;
   page: number;
+  pageSize: number;
   role: Role | null;
+  status: OrderStatusName;
   onPageChange: (page: number) => void;
+  onPageSizeChange: (pageSize: number) => void;
 }
 
-function OrdersList({ orders, total, page, role, onPageChange }: OrdersListProps) {
-  const totalPages = Math.max(1, Math.ceil(total / ORDERS_PAGE_SIZE));
-  const from = (page - 1) * ORDERS_PAGE_SIZE + 1;
+function OrdersList({
+  orders,
+  total,
+  page,
+  pageSize,
+  role,
+  status,
+  onPageChange,
+  onPageSizeChange,
+}: OrdersListProps) {
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  const from = (page - 1) * pageSize + 1;
   const to = from + orders.length - 1;
   const range = from === to ? `${from}` : `${from}–${to}`;
 
   return (
     <>
-      <OrdersTable orders={orders} role={role} />
-      <OrderCards orders={orders} role={role} />
+      <OrdersTable orders={orders} role={role} status={status} />
+      <OrderCards orders={orders} role={role} status={status} />
       <div className="flex flex-col items-center gap-3 md:flex-row md:justify-between">
-        <p className="text-muted-foreground text-sm">
-          Mostrando {range} de {total} {total === 1 ? 'pedido' : 'pedidos'}
-        </p>
+        <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
+          <p className="text-muted-foreground text-sm">
+            Mostrando {range} de {total} {total === 1 ? 'pedido' : 'pedidos'}
+          </p>
+          <PageSizeSelect value={pageSize} onChange={onPageSizeChange} />
+        </div>
         <PaginationBar
           page={page}
           totalPages={totalPages}

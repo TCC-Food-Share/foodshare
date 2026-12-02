@@ -6,13 +6,15 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useAuth } from '@/features/auth/use-auth';
 import { OrderActionsCard } from '@/features/orders/order-actions-card';
+import { hasCounterpartContact } from '@/features/orders/order-contact';
 import {
   CounterpartCard,
+  CounterpartContactCard,
   OrderFoodCard,
   OrderSummaryCard,
 } from '@/features/orders/order-detail-cards';
 import { OrderStatusBadge } from '@/features/orders/order-status-badge';
-import { getOrder, orderDetailKey } from '@/features/orders/orders-api';
+import { getOrder, orderDetailKey, ORDERS_REFETCH_INTERVAL } from '@/features/orders/orders-api';
 import { ApiError } from '@/lib/api';
 import { formatLocalDateTime } from '@/lib/format';
 
@@ -38,6 +40,7 @@ export function OrderDetailPage() {
     queryKey: orderDetailKey(orderId),
     queryFn: () => getOrder(orderId),
     enabled: validId,
+    refetchInterval: ORDERS_REFETCH_INTERVAL,
   });
 
   if (!validId) return <NotFoundState />;
@@ -106,6 +109,9 @@ export function OrderDetailPage() {
           />
           <OrderSummaryCard order={order} />
           <CounterpartCard order={order} role={role} />
+          {hasCounterpartContact(order, role) && (
+            <CounterpartContactCard order={order} role={role} />
+          )}
         </div>
       </div>
     </div>

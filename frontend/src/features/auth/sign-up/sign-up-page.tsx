@@ -3,15 +3,16 @@ import { CircleAlertIcon, Loader2Icon } from 'lucide-react';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Navigate, useNavigate, useSearchParams } from 'react-router-dom';
-import { toast } from 'sonner';
 
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Form } from '@/components/ui/form';
 import { AuthLayout } from '@/features/auth/auth-layout';
+import type { ConfirmEmailState } from '@/features/auth/confirm-email/confirm-email-page';
 import { FullPageSpinner } from '@/features/auth/protected-route';
 import { AddressStep } from '@/features/auth/sign-up/address-step';
 import { InstitutionalStep } from '@/features/auth/sign-up/institutional-step';
+import { ProfilePhotoStep } from '@/features/auth/sign-up/profile-photo-step';
 import { ProfileTypeStep } from '@/features/auth/sign-up/profile-type-step';
 import { ResponsibleStep } from '@/features/auth/sign-up/responsible-step';
 import {
@@ -26,11 +27,16 @@ import {
 } from '@/features/auth/sign-up/sign-up-schema';
 import { WizardProgress } from '@/features/auth/sign-up/wizard-progress';
 import { useAuth } from '@/features/auth/use-auth';
-import { ApiError } from '@/lib/api';
+import { imageErrorMessage } from '@/features/files/image-errors';
+import { ApiError, isTooManyRequests } from '@/lib/api';
+import { PROHIBITED_CONTENT_MESSAGE, prohibitedContentFields } from '@/lib/prohibited-content';
 
-const LAST_STEP = 3;
+const LAST_STEP = 4;
+const PHOTO_STEP = 4;
 
 const FIELD_TO_STEP: Record<string, number> = {
+  tradeName: 1,
+  description: 1,
   cnpj: 1,
   institutionalEmail: 1,
   institutionalPhone: 1,
@@ -47,6 +53,7 @@ type ServerError =
   | { kind: 'dup-fields'; fields: string[] }
   | { kind: 'dup-race' }
   | { kind: 'invalid' }
+  | { kind: 'rate-limited' }
   | { kind: 'network' };
 
 function bannerText(error: ServerError): string {
@@ -57,6 +64,8 @@ function bannerText(error: ServerError): string {
       return 'Não foi possível concluir: CNPJ, e-mail ou celular já cadastrados. Revise os dados e tente de novo.';
     case 'invalid':
       return 'Há dados inválidos no formulário. Revise e tente de novo.';
+    case 'rate-limited':
+      return 'Muitas tentativas de cadastro a partir desta rede. Aguarde uma hora e tente de novo.';
     case 'network':
       return 'Não foi possível concluir o cadastro. Tente novamente em instantes.';
   }
@@ -147,8 +156,26 @@ export function SignUpPage() {
       setServerError({ kind: 'dup-race' });
       return;
     }
+    const prohibitedFields = prohibitedContentFields(error);
+    if (prohibitedFields.length > 0) {
+      for (const fieldName of prohibitedFields) {
+        form.setError(fieldName as keyof SignUpInput, { message: PROHIBITED_CONTENT_MESSAGE });
+      }
+      setStep(Math.min(...prohibitedFields.map((name) => FIELD_TO_STEP[name] ?? LAST_STEP)));
+      return;
+    }
+    const imageMessage = imageErrorMessage(error);
+    if (imageMessage) {
+      form.setError('image', { message: imageMessage });
+      setStep(PHOTO_STEP);
+      return;
+    }
     if (error instanceof ApiError && error.status === 400) {
       setServerError({ kind: 'invalid' });
+      return;
+    }
+    if (isTooManyRequests(error)) {
+      setServerError({ kind: 'rate-limited' });
       return;
     }
     setServerError({ kind: 'network' });
@@ -159,9 +186,10 @@ export function SignUpPage() {
     const create =
       values.profileType === 'establishment' ? createEstablishment : createBeneficiaryEntity;
     try {
-      await create(toSignUpPayload(values));
-      toast.success('Conta criada! Entre com seu e-mail e senha.');
-      void navigate('/login', { replace: true });
+      await create(toSignUpPayload(values), values.image);
+      // RF75: a conta nasce não confirmada; o código já foi enviado.
+      const state: ConfirmEmailState = { email: values.email, from: 'sign-up' };
+      void navigate('/confirmar-email', { replace: true, state });
     } catch (error) {
       handleSubmitError(error);
     }
@@ -187,6 +215,7 @@ export function SignUpPage() {
           {step === 1 && <InstitutionalStep control={form.control} />}
           {step === 2 && <ResponsibleStep control={form.control} dupPersonal={dupPersonal} />}
           {step === 3 && <AddressStep />}
+          {step === PHOTO_STEP && <ProfilePhotoStep control={form.control} />}
 
           <div className="flex gap-3">
             {step > 0 && (
