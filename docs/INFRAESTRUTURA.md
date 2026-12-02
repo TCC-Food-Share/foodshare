@@ -188,26 +188,50 @@ O front e a API ficam em subdomínios distintos do mesmo site
   `daily-jobs` não tem rota própria. Nas tarefas de lembrete, o número
   afetado é o de lembretes enviados.
 
+## Dados de demonstração
+
+Com `SEED_DEMO=true`, o seed padrão também popula o banco com dados
+fictícios para apresentações: 2 administradores, 12 estabelecimentos e 15
+entidades da região de Birigui, cerca de 90 alimentos e 140 pedidos em todos
+os status, sugestões, auditoria e log de acesso dos últimos meses, com as
+imagens enviadas ao MinIO.
+
+- Como o seed roda depois de todo deploy, basta ligar `SEED_DEMO` e definir
+  `SEED_DEMO_PASSWORD` (senha de todas as contas de demonstração) no ambiente
+  do Coolify. O próximo deploy cria os dados.
+- Se já existir conta `@demo.foodshare.test`, o seed pula essa parte, então os
+  deploys seguintes não duplicam nada. Sem `SEED_DEMO_PASSWORD`, também pula,
+  com um aviso.
+- Os e-mails usam o domínio `demo.foodshare.test`, que não recebe mensagem.
+  Os pedidos em aberto criados pelo seed já saem com os lembretes marcados
+  como enviados, então o n8n nunca dispara para os celulares fictícios.
+  Pedido novo feito depois, numa conta de demonstração, segue as regras
+  normais de lembrete.
+- **Antes de abrir a produção ao público:** desligar `SEED_DEMO`, recriar o
+  banco (`npx prisma migrate reset`, que roda o seed de novo) e apagar as
+  imagens com `npm run storage:clear`.
+
 ## Variáveis de ambiente
 
 ### Backend
 
-| Variável                                                       | Dev                                      | Staging / Produção                                                                                               | Uso                             |
-| -------------------------------------------------------------- | ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------- | ------------------------------- |
-| `DATABASE_URL`                                                 | Postgres local                           | Postgres do Coolify                                                                                              | Prisma                          |
-| `BETTER_AUTH_URL`                                              | `http://localhost:3000`                  | `https://api.staging.foodshare.com.br` / `https://api.foodshare.com.br`                                          | better-auth                     |
-| `JWT_SECRET`                                                   | qualquer                                 | segredo forte, diferente por ambiente                                                                            | better-auth                     |
-| `TRUSTED_ORIGINS`                                              | `http://localhost:5173`                  | `https://app.staging.foodshare.com.br` / `https://app.foodshare.com.br`                                          | originCheck + CORS              |
-| `COOKIE_DOMAIN`                                                | _(vazio)_                                | `.staging.foodshare.com.br` / `.foodshare.com.br`                                                                | cookie entre subdomínios        |
-| `FRONTEND_URL`                                                 | `http://localhost:5173`                  | URL do app no ambiente                                                                                           | links nas mensagens de WhatsApp |
-| `MINIO_ENDPOINT`                                               | `http://localhost:9000`                  | URL interna da API S3 na rede Docker, com protocolo e porta, pelo nome do container (`http://minio-<uuid>:9000`) | upload/leitura                  |
-| `MINIO_ACCESS_KEY` / `MINIO_SECRET_KEY`                        | do container local                       | do recurso no Coolify, diferente por ambiente                                                                    | upload/leitura                  |
-| `MINIO_BUCKET`                                                 | `foodshare-dev`                          | `foodshare-staging` / `foodshare`                                                                                | upload/leitura                  |
-| `RESEND_API_KEY`                                               | vazia (código no log) ou chave do Resend | chave do Resend                                                                                                  | e-mail                          |
-| `EMAIL_FROM`                                                   | `nao-responda@foodshare.com.br`          | idem                                                                                                             | e-mail                          |
-| `N8N_WEBHOOK_URL`                                              | _(vazio ou fluxo de teste)_              | _(vazio até P01)_                                                                                                | lembretes                       |
-| `N8N_WEBHOOK_SECRET`                                           | qualquer                                 | segredo forte                                                                                                    | lembretes                       |
-| `SEED_ADMIN_NAME` / `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD` | dev                                      | definidos no Coolify                                                                                             | primeiro administrador (seed)   |
+| Variável                                                       | Dev                                           | Staging / Produção                                                                                               | Uso                             |
+| -------------------------------------------------------------- | --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- | ------------------------------- |
+| `DATABASE_URL`                                                 | Postgres local                                | Postgres do Coolify                                                                                              | Prisma                          |
+| `BETTER_AUTH_URL`                                              | `http://localhost:3000`                       | `https://api.staging.foodshare.com.br` / `https://api.foodshare.com.br`                                          | better-auth                     |
+| `JWT_SECRET`                                                   | qualquer                                      | segredo forte, diferente por ambiente                                                                            | better-auth                     |
+| `TRUSTED_ORIGINS`                                              | `http://localhost:5173`                       | `https://app.staging.foodshare.com.br` / `https://app.foodshare.com.br`                                          | originCheck + CORS              |
+| `COOKIE_DOMAIN`                                                | _(vazio)_                                     | `.staging.foodshare.com.br` / `.foodshare.com.br`                                                                | cookie entre subdomínios        |
+| `FRONTEND_URL`                                                 | `http://localhost:5173`                       | URL do app no ambiente                                                                                           | links nas mensagens de WhatsApp |
+| `MINIO_ENDPOINT`                                               | `http://localhost:9000`                       | URL interna da API S3 na rede Docker, com protocolo e porta, pelo nome do container (`http://minio-<uuid>:9000`) | upload/leitura                  |
+| `MINIO_ACCESS_KEY` / `MINIO_SECRET_KEY`                        | do container local                            | do recurso no Coolify, diferente por ambiente                                                                    | upload/leitura                  |
+| `MINIO_BUCKET`                                                 | `foodshare-dev`                               | `foodshare-staging` / `foodshare`                                                                                | upload/leitura                  |
+| `RESEND_API_KEY`                                               | vazia (código no log) ou chave do Resend      | chave do Resend                                                                                                  | e-mail                          |
+| `EMAIL_FROM`                                                   | `nao-responda@foodshare.com.br`               | idem                                                                                                             | e-mail                          |
+| `N8N_WEBHOOK_URL`                                              | _(vazio ou fluxo de teste)_                   | _(vazio até P01)_                                                                                                | lembretes                       |
+| `N8N_WEBHOOK_SECRET`                                           | qualquer                                      | segredo forte                                                                                                    | lembretes                       |
+| `SEED_ADMIN_NAME` / `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD` | dev                                           | definidos no Coolify                                                                                             | primeiro administrador (seed)   |
+| `SEED_DEMO` / `SEED_DEMO_PASSWORD`                             | `false`, ou `true` com senha de 8+ caracteres | `true` só na produção, durante a fase de demonstração                                                            | dados de demonstração (seed)    |
 
 Toda variável nova entra no `backend/.env.example`, com comentário curto
 dizendo para que serve. Nenhum segredo vai para o repositório.
