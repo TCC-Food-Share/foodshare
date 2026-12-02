@@ -56,44 +56,22 @@ tela (DT09).
 leitura no painel, com filtros por administrador, ação e período, usando a
 tabela administrativa da fase 1.3. Funciona bem na apresentação.
 
-## Dashboard do administrador (opcional)
+## Métricas reais na landing page (opcional)
 
-**Situação:** o protótipo tem um dashboard, mas nenhum RF pede um.
-
-**Quando:** só se sobrar tempo. Indicadores simples (alimentos ativos,
-pedidos por status, doações concluídas no mês, sugestões pendentes), sem
-biblioteca de gráficos nova se der para evitar.
-
-## Métricas reais no login e na landing page (opcional)
-
-**Situação:** o painel de marca da tela de login
-(`frontend/src/features/auth/brand-panel.tsx`) e a landing page (repositório
-`landing-page`) mostram números fixos ("500+ estabelecimentos", "120+
-entidades parceiras", "10k+ doações feitas"). Nenhum RF pede métricas
-públicas.
-
-**Ideia:** uma rota pública (`@AllowAnonymous`), ex.: `GET /stats`, com
-contagens agregadas: estabelecimentos e entidades não excluídos e pedidos
-`Doado` (em número de pedidos, não em quantidade, porque as unidades
-variam).
+**Situação:** a tela de login já mostra números reais via `GET /stats`
+(DT73). A landing page (repositório `landing-page`) ainda mostra números
+fixos ("500+ estabelecimentos", "120+ entidades parceiras", "10k+ doações
+feitas").
 
 **O que decidir antes:**
 
-- Números pequenos: mostrar o valor real, esconder abaixo de um mínimo ou
-  manter os fixos até haver volume.
 - Como a landing busca os números: no navegador (exige incluir
   `https://foodshare.com.br` no `TRUSTED_ORIGINS`, que também alimenta o
   originCheck do better-auth) ou no build do Astro (sem CORS, mas o número
   só muda a cada publicação).
-- Cache da rota anônima (em memória por alguns minutos e
-  `Cache-Control: public`), para cada visita não virar uma consulta no
-  banco.
-- Incluir a rota no Gatus.
-- Registrar a decisão como RF ou DT em `docs/REQUISITOS.md` e como item no
-  `docs/PLANO-IMPLEMENTACAO.md`.
+- Incluir a rota `GET /stats` no Gatus.
 
-**Quando:** só se sobrar tempo, perto da 4.3 (perfis públicos) ou junto do
-dashboard do administrador, que usa contagens parecidas.
+**Quando:** só se sobrar tempo.
 
 ## Busca de dados no frontend: SWR ou TanStack Query
 
