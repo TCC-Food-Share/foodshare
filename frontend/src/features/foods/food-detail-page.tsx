@@ -13,6 +13,7 @@ import { Link, useParams } from 'react-router-dom';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
+import { FEED_PATH, MY_FOODS_PATH } from '@/features/auth/home-path';
 import { useAuth } from '@/features/auth/use-auth';
 import { FOOD_REQUEST_TYPE_LABELS } from '@/features/foods/food-request-type';
 import { FoodStatusBadge } from '@/features/foods/food-status-badge';
@@ -45,6 +46,8 @@ export function FoodDetailPage() {
   const { role } = useAuth();
   const foodId = Number(id);
   const [imageFailed, setImageFailed] = useState(false);
+  const backPath = role === 'establishment' ? MY_FOODS_PATH : FEED_PATH;
+  const backLabel = role === 'establishment' ? 'Voltar para meus alimentos' : 'Voltar para o feed';
 
   const query = useQuery({
     queryKey: ['food', foodId],
@@ -57,7 +60,7 @@ export function FoodDetailPage() {
       <div className="flex flex-col items-center gap-3 py-16 text-center">
         <p className="text-foreground font-medium">Alimento não encontrado.</p>
         <Button variant="outline" size="sm" asChild>
-          <Link to="/feed">Voltar para o feed</Link>
+          <Link to={backPath}>{backLabel}</Link>
         </Button>
       </div>
     );
@@ -90,7 +93,7 @@ export function FoodDetailPage() {
         </p>
         {notFound ? (
           <Button variant="outline" size="sm" asChild>
-            <Link to="/feed">Voltar para o feed</Link>
+            <Link to={backPath}>{backLabel}</Link>
           </Button>
         ) : (
           <Button variant="outline" size="sm" onClick={() => void query.refetch()}>

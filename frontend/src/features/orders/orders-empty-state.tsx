@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 
 import { Button } from '@/components/ui/button';
 import type { InstitutionRole, Role } from '@/features/auth/auth-context';
+import { FEED_PATH } from '@/features/auth/home-path';
 import { ORDER_STATUS, type OrderStatusName } from '@/features/orders/order-status';
 
 interface EmptyCopy {
@@ -94,7 +95,7 @@ export function OrdersEmptyState({ status, role, search, onClearSearch }: Orders
       </div>
       {showFeedShortcut && (
         <Button variant="outline" size="sm" asChild>
-          <Link to="/feed">Ver alimentos</Link>
+          <Link to={FEED_PATH}>Ver alimentos</Link>
         </Button>
       )}
     </div>
