@@ -586,6 +586,76 @@ describe('OrderRemindersService', () => {
     });
   });
 
+  describe('lembrete de teste (disparo manual)', () => {
+    it('monta o corpo com os dados de exemplo e manda para o celular informado', async () => {
+      await expect(
+        service.sendTestReminder(OrderReminderKind.ENTITY_DAY_3, '(18) 97777-6666'),
+      ).resolves.toEqual({
+        kind: OrderReminderKind.ENTITY_DAY_3,
+        phone: '5518977776666',
+        institutionName: 'Lar Esperança',
+        counterpartName: 'Padaria Pão Bom',
+        foodName: 'Arroz',
+        quantity: '2,5',
+        unit: 'kg',
+        orderId: 0,
+        orderUrl: 'http://localhost:5173/pedidos',
+      });
+      expect(send).toHaveBeenCalledWith(
+        'http://n8n.local/hook',
+        'secret',
+        expect.objectContaining({ phone: '5518977776666' }),
+      );
+      expect(fake.prisma.order.findMany).not.toHaveBeenCalled();
+      expect(fake.prisma.orderReminder.createMany).not.toHaveBeenCalled();
+    });
+
+    it('inverte os nomes no lembrete do estabelecimento', async () => {
+      const payload = await service.sendTestReminder(
+        OrderReminderKind.ESTABLISHMENT_DAY_5,
+        '18977776666',
+      );
+
+      expect(payload.institutionName).toBe('Padaria Pão Bom');
+      expect(payload.counterpartName).toBe('Lar Esperança');
+    });
+
+    it('recusa telefone fixo com INVALID_WHATSAPP_PHONE sem chamar o webhook', async () => {
+      await expect(
+        service.sendTestReminder(OrderReminderKind.ENTITY_DAY_7, '(18) 3622-1234'),
+      ).rejects.toMatchObject({ status: 400, response: { code: 'INVALID_WHATSAPP_PHONE' } });
+      expect(send).not.toHaveBeenCalled();
+    });
+
+    it('responde WHATSAPP_REMINDERS_DISABLED com o webhook desligado', async () => {
+      config = { state: 'disabled' };
+
+      await expect(
+        service.sendTestReminder(OrderReminderKind.ENTITY_DAY_7, '18977776666'),
+      ).rejects.toMatchObject({ status: 409, response: { code: 'WHATSAPP_REMINDERS_DISABLED' } });
+      expect(send).not.toHaveBeenCalled();
+    });
+
+    it('responde WHATSAPP_REMINDERS_MISCONFIGURED com variável faltando', async () => {
+      config = { state: 'misconfigured', missing: ['N8N_WEBHOOK_SECRET'] };
+
+      await expect(
+        service.sendTestReminder(OrderReminderKind.ENTITY_DAY_7, '18977776666'),
+      ).rejects.toMatchObject({
+        status: 409,
+        response: { code: 'WHATSAPP_REMINDERS_MISCONFIGURED' },
+      });
+    });
+
+    it('responde WHATSAPP_WEBHOOK_FAILED quando o n8n não aceita', async () => {
+      send.mockResolvedValue(false);
+
+      await expect(
+        service.sendTestReminder(OrderReminderKind.ENTITY_DAY_3, '18977776666'),
+      ).rejects.toMatchObject({ status: 502, response: { code: 'WHATSAPP_WEBHOOK_FAILED' } });
+    });
+  });
+
   describe('registro das tarefas', () => {
     it('responde pelos nomes establishment-reminders e entity-reminders', async () => {
       service.onModuleInit();

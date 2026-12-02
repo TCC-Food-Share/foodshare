@@ -1,6 +1,10 @@
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 
-import { createVerificationCodeSender, type EmailClient } from './verification-code';
+import {
+  buildVerificationEmail,
+  createVerificationCodeSender,
+  type EmailClient,
+} from './verification-code';
 
 const flush = () => new Promise((resolve) => setImmediate(resolve));
 
@@ -144,5 +148,42 @@ describe('createVerificationCodeSender', () => {
     expect(send).not.toHaveBeenCalled();
     expect(logger.warn).not.toHaveBeenCalled();
     expect(String(logger.error.mock.calls[0][0])).not.toContain('123456');
+  });
+
+  it('envia o logo embutido como anexo inline', async () => {
+    await sender()({ email: 'a@a.com', otp: '123456', type: 'email-verification' });
+    await flush();
+
+    const message = send.mock.calls[0][0];
+    expect(message.html).toContain('src="cid:logo-foodshare"');
+    expect(message.attachments).toEqual([
+      expect.objectContaining({
+        filename: 'logo-foodshare.png',
+        contentType: 'image/png',
+        contentId: 'logo-foodshare',
+      }),
+    ]);
+  });
+});
+
+describe('buildVerificationEmail', () => {
+  it('traz título, código, validade e assinatura no HTML e no texto', () => {
+    const email = buildVerificationEmail('email-verification', '654321');
+
+    for (const body of [email.html, email.text]) {
+      expect(body).toContain('Confirme seu e-mail');
+      expect(body).toContain('654321');
+      expect(body).toContain('O código vale por 10 minutos.');
+      expect(body).toContain('Equipe Food Share');
+    }
+  });
+
+  it('embute um PNG válido do logo, sem depender de URL externa', () => {
+    const { html, attachments } = buildVerificationEmail('forget-password', '123456');
+    const png = Buffer.from(attachments[0].content, 'base64');
+
+    expect(png.subarray(1, 4).toString()).toBe('PNG');
+    expect(png.length).toBeLessThan(20 * 1024);
+    expect(html).not.toMatch(/src="https?:/);
   });
 });

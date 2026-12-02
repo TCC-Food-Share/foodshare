@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 
 import { JobsModule } from '../jobs/jobs.module';
+import { MailModule } from '../mail/mail.module';
 import { AdminAdministratorsModule } from './administrators/admin-administrators.module';
 import { AdminDashboardModule } from './dashboard/admin-dashboard.module';
 import { AdminFoodsModule } from './foods/admin-foods.module';
@@ -13,6 +14,7 @@ import { AdminSuggestionsModule } from './suggestions/admin-suggestions.module';
 @Module({
   imports: [
     JobsModule,
+    MailModule,
     AdminAdministratorsModule,
     AdminDashboardModule,
     AdminFoodsModule,

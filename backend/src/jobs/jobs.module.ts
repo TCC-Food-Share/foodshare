@@ -16,6 +16,6 @@ import { UnverifiedAccountsCleanupService } from './unverified-accounts-cleanup.
     OrderRemindersService,
     DailyJobsService,
   ],
-  exports: [JobsService],
+  exports: [JobsService, OrderRemindersService],
 })
 export class JobsModule {}

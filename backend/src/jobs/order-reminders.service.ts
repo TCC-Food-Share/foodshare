@@ -8,6 +8,12 @@ import { PrismaService } from '../prisma/prisma.service';
 import { N8nWebhookClient } from '../whatsapp/n8n-webhook.client';
 import { publicInstitutionName } from '../whatsapp/public-institution-name';
 import { ReminderPayload } from '../whatsapp/reminder-payload';
+import {
+  invalidWhatsappPhone,
+  whatsappRemindersDisabled,
+  whatsappRemindersMisconfigured,
+  whatsappWebhookFailed,
+} from '../whatsapp/whatsapp.errors';
 import { toWhatsappNumber } from '../whatsapp/whatsapp-phone';
 import {
   ENTITY_REMINDERS_JOB,
@@ -58,6 +64,45 @@ function formatQuantity(quantity: ReminderOrder['quantity']): string {
   });
 }
 
+export const TEST_REMINDER_ORDER_ID = 0;
+
+const TEST_REMINDER_ORDER: ReminderOrder = {
+  id: TEST_REMINDER_ORDER_ID,
+  quantity: new Prisma.Decimal('2.5'),
+  food: {
+    catalogItem: { name: 'Arroz' },
+    measurementUnit: { abbreviation: 'kg' },
+  },
+  establishment: { tradeName: 'Padaria Pão Bom', companyName: '', institutionalPhone: '' },
+  beneficiaryEntity: { tradeName: 'Lar Esperança', companyName: '', institutionalPhone: '' },
+};
+
+function parties(kind: OrderReminderKind, order: ReminderOrder) {
+  return isEstablishmentKind(kind)
+    ? { recipient: order.establishment, counterpart: order.beneficiaryEntity }
+    : { recipient: order.beneficiaryEntity, counterpart: order.establishment };
+}
+
+function buildPayload(
+  kind: OrderReminderKind,
+  order: ReminderOrder,
+  phone: string,
+  orderUrl: string,
+): ReminderPayload {
+  const { recipient, counterpart } = parties(kind, order);
+  return {
+    kind,
+    phone,
+    institutionName: publicInstitutionName(recipient),
+    counterpartName: publicInstitutionName(counterpart),
+    foodName: order.food.catalogItem.name,
+    quantity: formatQuantity(order.quantity),
+    unit: order.food.measurementUnit.abbreviation,
+    orderId: order.id,
+    orderUrl,
+  };
+}
+
 @Injectable()
 export class OrderRemindersService implements OnModuleInit {
   private readonly logger = new Logger(OrderRemindersService.name);
@@ -80,6 +125,22 @@ export class OrderRemindersService implements OnModuleInit {
 
   runEntityReminders(now: Date = new Date()): Promise<JobResult> {
     return this.exclusive(() => this.runKinds('Entity', ENTITY_KINDS, now));
+  }
+
+  async sendTestReminder(kind: OrderReminderKind, rawPhone: string): Promise<ReminderPayload> {
+    const phone = toWhatsappNumber(rawPhone);
+    if (!phone) throw invalidWhatsappPhone();
+
+    const config = this.webhook.config();
+    if (config.state === 'disabled') throw whatsappRemindersDisabled();
+    if (config.state === 'misconfigured') throw whatsappRemindersMisconfigured(config.missing);
+
+    const payload = buildPayload(kind, TEST_REMINDER_ORDER, phone, `${config.frontendUrl}/pedidos`);
+    if (!(await this.webhook.send(config.url, config.secret, payload))) {
+      throw whatsappWebhookFailed();
+    }
+    this.logger.log(`Test reminder ${kind} sent.`);
+    return payload;
   }
 
   private exclusive(task: () => Promise<JobResult>): Promise<JobResult> {
@@ -151,9 +212,7 @@ export class OrderRemindersService implements OnModuleInit {
   ): Promise<Outcome> {
     const label = `Order ${order.id}: ${kind}`;
     try {
-      const [recipient, counterpart] = isEstablishmentKind(kind)
-        ? [order.establishment, order.beneficiaryEntity]
-        : [order.beneficiaryEntity, order.establishment];
+      const { recipient } = parties(kind, order);
 
       const phone = toWhatsappNumber(recipient.institutionalPhone);
       if (!phone) {
@@ -166,17 +225,7 @@ export class OrderRemindersService implements OnModuleInit {
       });
       if (stillOpen === 0) return 'stale';
 
-      const payload: ReminderPayload = {
-        kind,
-        phone,
-        institutionName: publicInstitutionName(recipient),
-        counterpartName: publicInstitutionName(counterpart),
-        foodName: order.food.catalogItem.name,
-        quantity: formatQuantity(order.quantity),
-        unit: order.food.measurementUnit.abbreviation,
-        orderId: order.id,
-        orderUrl: `${target.frontendUrl}/pedidos/${order.id}`,
-      };
+      const payload = buildPayload(kind, order, phone, `${target.frontendUrl}/pedidos/${order.id}`);
       if (!(await this.webhook.send(target.url, target.secret, payload))) return 'failed';
 
       const { count } = await this.prisma.orderReminder.createMany({

@@ -103,6 +103,16 @@ O front e a API ficam em subdomínios distintos do mesmo site
 - O envio é disparado sem `await` dentro do `sendVerificationOTP` do
   better-auth (`backend/src/mail/verification-code.ts`). Falha de envio gera
   log de erro, sem o código.
+- O HTML segue a identidade do app (azul `#1d4ed8`, cabeçalho em gradiente,
+  logo e "Food Share"). O logo vai embutido no próprio e-mail, como anexo
+  inline (CID) do Resend: um PNG de 88×88 em base64 em
+  `backend/src/mail/email-logo.ts`. Não depende de `FRONTEND_URL` nem de deploy
+  do frontend.
+- Para conferir visual e entrega, o administrador usa
+  `POST /admin/jobs/emails/test` com `{ "email": "..." }`. Envia o e-mail de
+  confirmação com o mesmo modelo e remetente, código fictício fixo (`482915`),
+  para qualquer endereço, cadastrado ou não. Gasta um e-mail da cota e fica na
+  auditoria como `job.test_email`.
 - **Dev sem `RESEND_API_KEY`:** fora de produção, o código aparece no log do
   backend (`warn`) e nada é enviado. Em produção sem chave, só log de erro.
 - **IP atrás do Traefik:** o limite de 1 pedido de código a cada 10 minutos
@@ -156,6 +166,77 @@ O front e a API ficam em subdomínios distintos do mesmo site
   também ficam desligados, com log de erro de configuração.
 - Para testar sem número, usar um fluxo de teste no n8n que só registra o
   payload.
+- Para conferir texto e entrega num celular real, o administrador usa
+  `POST /admin/jobs/reminders/test` com `{ "kind": "...", "phone": "(18) 99999-9999" }`.
+  Passa pela mesma lógica dos lembretes automáticos (configuração, conversão
+  do celular e corpo do webhook), com dados fixos de exemplo, `orderId: 0`,
+  link para `/pedidos` e nada gravado em `order_reminder`. Fica na auditoria
+  como `job.test_reminder`.
+
+### Textos das mensagens
+
+Padrão: abre com `💙 *Food Share*`, cumprimenta pelo nome, resume o pedido
+em negrito, diz a ação com um emoji (✅ confirmar, 👉 responder, ⏳ prazo,
+📲 falar com a outra parte), traz o link sozinho na linha e fecha com
+agradecimento e a assinatura em itálico. Negrito e itálico são os do
+WhatsApp (`*texto*`, `_texto_`). No n8n, cada `kind` usa o texto abaixo.
+
+`ESTABLISHMENT_DAY_5`
+
+```text
+💙 *Food Share*
+
+Olá, *{{ $json.body.institutionName }}*!
+
+*{{ $json.body.counterpartName }}* pediu *{{ $json.body.quantity }} {{ $json.body.unit }} de {{ $json.body.foodName }}* há 5 dias e ainda aguarda sua resposta.
+
+⏳ Faltam *2 dias* para o pedido expirar. Sem resposta até lá, ele é cancelado automaticamente.
+
+👉 Responda ao pedido:
+{{ $json.body.orderUrl }}
+
+Obrigado por ajudar a combater o desperdício de alimentos! 💙
+
+_Mensagem automática do Food Share._
+```
+
+`ENTITY_DAY_3`
+
+```text
+💙 *Food Share*
+
+Olá, *{{ $json.body.institutionName }}*!
+
+Você já retirou a doação de *{{ $json.body.quantity }} {{ $json.body.unit }} de {{ $json.body.foodName }}* de *{{ $json.body.counterpartName }}*?
+
+✅ Se já retirou, confirme o recebimento para concluir o pedido:
+{{ $json.body.orderUrl }}
+
+📲 Ainda não? Combine a retirada com o estabelecimento pelo WhatsApp, direto na página do pedido.
+
+Obrigado por levar alimento a quem precisa! 💙
+
+_Mensagem automática do Food Share._
+```
+
+`ENTITY_DAY_7`
+
+```text
+💙 *Food Share*
+
+Olá, *{{ $json.body.institutionName }}*!
+
+Seu pedido de *{{ $json.body.quantity }} {{ $json.body.unit }} de {{ $json.body.foodName }}* com *{{ $json.body.counterpartName }}* está em andamento há *7 dias* e o recebimento ainda não foi confirmado.
+
+✅ Se já recebeu, confirme agora:
+{{ $json.body.orderUrl }}
+
+📲 Ainda não? Fale com o estabelecimento pelo WhatsApp, direto na página do pedido.
+
+Obrigado por fazer parte dessa rede! 💙
+
+_Mensagem automática do Food Share._
+```
 
 ## Tarefas agendadas
 
