@@ -4,8 +4,10 @@ jest.mock('@thallesp/nestjs-better-auth', () => ({
   Session: () => () => undefined,
 }));
 
-import { PATH_METADATA } from '@nestjs/common/constants';
+import { RequestMethod } from '@nestjs/common';
+import { HTTP_CODE_METADATA, METHOD_METADATA, PATH_METADATA } from '@nestjs/common/constants';
 
+import { OrderReminderKind } from '../../../generated/prisma/client';
 import { ROLE } from '../../auth/roles.constants';
 import { ROLES_KEY } from '../../auth/roles.guard';
 import { JOB_NOT_FOUND } from '../../jobs/jobs.constants';
@@ -24,13 +26,17 @@ describe('AdminJobsController', () => {
   const prisma = {
     $transaction: (fn: (client: unknown) => Promise<unknown>) => fn(tx),
   } as unknown as PrismaService;
+  const sendTestReminder = jest.fn<OrderRemindersService['sendTestReminder']>();
   let jobs: JobsService;
   let controller: AdminJobsController;
 
   beforeEach(() => {
     record.mockClear();
     jobs = new JobsService();
-    controller = new AdminJobsController(jobs, { record }, prisma);
+    sendTestReminder.mockReset();
+    controller = new AdminJobsController(jobs, { record }, prisma, {
+      sendTestReminder,
+    } as unknown as OrderRemindersService);
   });
 
   it('answers JOB_NOT_FOUND for an unknown job and writes no audit', async () => {
@@ -75,6 +81,58 @@ describe('AdminJobsController', () => {
       );
     },
   );
+
+  it('sends a test reminder and audits only the kind', async () => {
+    const payload = {
+      kind: OrderReminderKind.ENTITY_DAY_7,
+      phone: '5518999999999',
+      institutionName: 'Lar Esperança',
+      counterpartName: 'Padaria Pão Bom',
+      foodName: 'Arroz',
+      quantity: '2,5',
+      unit: 'kg',
+      orderId: 0,
+      orderUrl: 'http://localhost:5173/pedidos',
+    };
+    sendTestReminder.mockResolvedValue(payload);
+
+    await expect(
+      controller.testReminder(session, {
+        kind: OrderReminderKind.ENTITY_DAY_7,
+        phone: '(18) 99999-9999',
+      }),
+    ).resolves.toEqual(payload);
+    expect(sendTestReminder).toHaveBeenCalledWith(
+      OrderReminderKind.ENTITY_DAY_7,
+      '(18) 99999-9999',
+    );
+    expect(record).toHaveBeenCalledWith(tx, {
+      administrator: { id: 7, name: 'Ana Admin', email: 'ana@foodshare.local' },
+      action: 'job.test_reminder',
+      entityType: 'Job',
+      entityId: OrderReminderKind.ENTITY_DAY_7,
+      details: { kind: OrderReminderKind.ENTITY_DAY_7 },
+    });
+  });
+
+  it('writes no audit when the test reminder is not sent', async () => {
+    sendTestReminder.mockRejectedValue(new Error('webhook down'));
+
+    await expect(
+      controller.testReminder(session, {
+        kind: OrderReminderKind.ENTITY_DAY_3,
+        phone: '18999999999',
+      }),
+    ).rejects.toThrow('webhook down');
+    expect(record).not.toHaveBeenCalled();
+  });
+
+  it('exposes POST reminders/test answering 200', () => {
+    const handler = AdminJobsController.prototype.testReminder;
+    expect(Reflect.getMetadata(METHOD_METADATA, handler)).toBe(RequestMethod.POST);
+    expect(Reflect.getMetadata(PATH_METADATA, handler)).toBe('reminders/test');
+    expect(Reflect.getMetadata(HTTP_CODE_METADATA, handler)).toBe(200);
+  });
 
   it('lives under /admin/jobs and requires the Administrator role', () => {
     expect(Reflect.getMetadata(PATH_METADATA, AdminJobsController)).toBe('admin/jobs');
