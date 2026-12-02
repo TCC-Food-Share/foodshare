@@ -1,6 +1,5 @@
 import {
   AppleIcon,
-  BanIcon,
   BookOpenIcon,
   Building2Icon,
   ClipboardListIcon,
@@ -41,7 +40,6 @@ export const ADMIN_NAV_GROUPS = [
       { label: 'Catálogo de alimentos', to: '/admin/catalogo', icon: BookOpenIcon },
       { label: 'Unidades de medida', to: '/admin/unidades', icon: RulerIcon },
       { label: 'Motivos de cancelamento', to: '/admin/motivos', icon: MessageSquareXIcon },
-      { label: 'Termos proibidos', to: '/admin/termos-proibidos', icon: BanIcon },
     ],
   },
 ] as const satisfies readonly AdminNavGroup[];

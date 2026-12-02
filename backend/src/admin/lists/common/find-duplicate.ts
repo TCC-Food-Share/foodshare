@@ -7,7 +7,6 @@ export const NORMALIZED_COLUMNS = {
   food_catalog_item: ['name'],
   measurement_unit: ['name', 'abbreviation'],
   cancellation_reason: ['name'],
-  prohibited_term: ['term'],
 } as const;
 
 type Table = keyof typeof NORMALIZED_COLUMNS;

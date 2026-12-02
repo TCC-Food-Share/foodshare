@@ -38,7 +38,6 @@ model User {
   categories          Category[]           @relation("CategoryAdministrator")
   catalogItems        FoodCatalogItem[]    @relation("CatalogItemAdministrator")
   measurementUnits    MeasurementUnit[]    @relation("MeasurementUnitAdministrator")
-  prohibitedTerms     ProhibitedTerm[]     @relation("ProhibitedTermAdministrator")
   suggestions         Suggestion[]         @relation("SuggestionRequester")
   reviewedSuggestions Suggestion[]         @relation("SuggestionReviewer")
   auditLogs           AuditLog[]
@@ -294,18 +293,6 @@ model MeasurementUnit {
   administrator   User? @relation("MeasurementUnitAdministrator", fields: [administratorId], references: [id], onDelete: SetNull)
 
   @@map("measurement_unit")
-}
-
-model ProhibitedTerm {
-  id        Int      @id @default(autoincrement())
-  term      String   @unique @db.VarChar(100)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  administratorId Int?
-  administrator   User? @relation("ProhibitedTermAdministrator", fields: [administratorId], references: [id], onDelete: SetNull)
-
-  @@map("prohibited_term")
 }
 
 enum SuggestionType {

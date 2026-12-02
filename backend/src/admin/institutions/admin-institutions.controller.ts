@@ -75,7 +75,7 @@ const DUPLICATE =
   'CNPJ, e-mail ou celular já usados por qualquer instituição ou usuário ' +
   '(`code: INSTITUTION_DATA_ALREADY_REGISTERED`, com `fields`).';
 const CREATE_BAD_REQUEST =
-  'Dados inválidos, termo proibido (`code: PROHIBITED_CONTENT`, com `fields`) ou imagem ausente ' +
+  'Dados inválidos, link em texto livre (`code: PROHIBITED_CONTENT`, com `fields`) ou imagem ausente ' +
   'ou recusada (`IMAGE_REQUIRED`, `IMAGE_TOO_LARGE`, `IMAGE_INVALID_TYPE`).';
 
 @AdminController('institutions')
@@ -226,7 +226,7 @@ export class AdminInstitutionsController {
   @ApiOkResponse({ type: AdminInstitutionProfileDto })
   @ApiBadRequestResponse({
     description:
-      'Dados inválidos, campo não editável, termo proibido, imagem recusada, motivo ausente ' +
+      'Dados inválidos, campo não editável, link em texto livre, imagem recusada, motivo ausente ' +
       '(`CANCELLATION_REASON_REQUIRED`), inexistente ou de sistema (`INVALID_CANCELLATION_REASON`), ' +
       'ou motivo sem `deleted = true` (`CANCELLATION_REASON_WITHOUT_DELETE`).',
   })

@@ -33,19 +33,6 @@ const LINK_PATTERNS = [
   /\b[a-z0-9-]+\.[a-z]{2,}\/\S/,
 ];
 
-const toWords = (value: string): string =>
-  normalizeText(value)
-    .replace(/[^\p{L}\p{N}]+/gu, ' ')
-    .trim();
-
-export function containsProhibitedTerm(text: string, terms: string[]): boolean {
-  const words = ` ${toWords(text)} `;
-  return terms.some((term) => {
-    const termWords = toWords(term);
-    return termWords !== '' && words.includes(` ${termWords} `);
-  });
-}
-
 export function containsLink(text: string): boolean {
   const normalized = normalizeText(text);
   return LINK_PATTERNS.some((pattern) => pattern.test(normalized));

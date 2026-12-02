@@ -104,7 +104,7 @@ export class AdminFoodsController {
   @ApiOkResponse({ type: AdminFoodDetailDto })
   @ApiBadRequestResponse({
     description:
-      'Nenhum campo enviado, dados inválidos, termo proibido (`PROHIBITED_CONTENT`), imagem ' +
+      'Nenhum campo enviado, dados inválidos, link em texto livre (`PROHIBITED_CONTENT`), imagem ' +
       'recusada, item ou unidade inexistente (`INVALID_CATALOG_ITEM`, `INVALID_MEASUREMENT_UNIT`), ' +
       'quantidade incompatível (`FRACTION_NOT_ALLOWED`, `PARTIAL_ONLY_QUANTITY_TOO_LOW`), ' +
       'vencimento passado (`EXPIRATION_DATE_IN_PAST`) ou publicação futura (`PUBLISHED_AT_IN_FUTURE`).',

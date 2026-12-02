@@ -31,8 +31,7 @@ export class SuggestionsController {
   @ApiCreatedResponse({ type: SuggestionResponseDto })
   @ApiBadRequestResponse({
     description:
-      'Dados inválidos, ou termo proibido ou link no texto (`code: PROHIBITED_CONTENT`, com ' +
-      '`fields`).',
+      'Dados inválidos, ou link no texto (`code: PROHIBITED_CONTENT`, com ' + '`fields`).',
   })
   @ApiUnauthorizedResponse({ description: 'Requisição sem sessão autenticada válida.' })
   @ApiConflictResponse({

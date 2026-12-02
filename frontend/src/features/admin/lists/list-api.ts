@@ -44,14 +44,8 @@ export interface AdminCancellationReason {
   usageCount: number;
 }
 
-export interface AdminProhibitedTerm {
-  id: number;
-  term: string;
-  usageCount: number;
-}
-
 export type AdminListResource =
-  'categories' | 'food-items' | 'measurement-units' | 'cancellation-reasons' | 'prohibited-terms';
+  'categories' | 'food-items' | 'measurement-units' | 'cancellation-reasons';
 
 export function adminListApi<T, Payload>(resource: AdminListResource) {
   const base = `/admin/${resource}`;

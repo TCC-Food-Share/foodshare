@@ -9,8 +9,6 @@ import { AdminFoodItemsController } from './food-items/admin-food-items.controll
 import { AdminFoodItemsService } from './food-items/admin-food-items.service';
 import { AdminMeasurementUnitsController } from './measurement-units/admin-measurement-units.controller';
 import { AdminMeasurementUnitsService } from './measurement-units/admin-measurement-units.service';
-import { AdminProhibitedTermsController } from './prohibited-terms/admin-prohibited-terms.controller';
-import { AdminProhibitedTermsService } from './prohibited-terms/admin-prohibited-terms.service';
 
 @Module({
   imports: [CatalogModule],
@@ -19,14 +17,12 @@ import { AdminProhibitedTermsService } from './prohibited-terms/admin-prohibited
     AdminFoodItemsController,
     AdminMeasurementUnitsController,
     AdminCancellationReasonsController,
-    AdminProhibitedTermsController,
   ],
   providers: [
     AdminCategoriesService,
     AdminFoodItemsService,
     AdminMeasurementUnitsService,
     AdminCancellationReasonsService,
-    AdminProhibitedTermsService,
   ],
   exports: [
     AdminCategoriesService,

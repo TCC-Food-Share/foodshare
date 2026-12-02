@@ -6,13 +6,11 @@ import { PrismaClient } from '../generated/prisma/client';
 import { auth } from '../src/auth/auth.instance';
 import { ROLE, ROLE_NAMES } from '../src/auth/roles.constants';
 import { SYSTEM_CANCELLATION_REASON_NAMES } from '../src/catalog/cancellation-reasons.constants';
-import { normalizeText } from '../src/common/normalize-text';
 import { FOOD_STATUS_NAMES } from '../src/foods/foods.constants';
 import { ORDER_STATUS_NAMES } from '../src/orders/orders.constants';
 import { COMMON_CANCELLATION_REASONS } from './seed-data/cancellation-reasons';
 import { FOOD_CATALOG } from './seed-data/food-catalog';
 import { MEASUREMENT_UNITS } from './seed-data/measurement-units';
-import { PROHIBITED_TERMS } from './seed-data/prohibited-terms';
 import { seedDemo } from './seed-demo';
 
 const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL });
@@ -60,10 +58,6 @@ async function main() {
 
   for (const name of COMMON_CANCELLATION_REASONS) {
     await prisma.cancellationReason.upsert({ where: { name }, update: {}, create: { name } });
-  }
-
-  for (const term of PROHIBITED_TERMS.map(normalizeText)) {
-    await prisma.prohibitedTerm.upsert({ where: { term }, update: {}, create: { term } });
   }
 
   await seedFoodCatalog();
