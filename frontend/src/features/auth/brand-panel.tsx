@@ -1,10 +1,43 @@
-import logoUrl from '@/assets/logo-foodshare.png';
+import { useQuery } from '@tanstack/react-query';
 
-const stats = [
-  { value: '500+', label: 'Estabelecimentos' },
-  { value: '120+', label: 'Entidades parceiras' },
-  { value: '10k+', label: 'Doações feitas' },
-];
+import logoUrl from '@/assets/logo-foodshare.png';
+import { getPublicStats } from '@/features/auth/public-stats-api';
+
+const numberFormat = new Intl.NumberFormat('pt-BR');
+
+function PlatformStats() {
+  const query = useQuery({
+    queryKey: ['public-stats'],
+    queryFn: getPublicStats,
+    staleTime: 5 * 60 * 1000,
+    retry: false,
+  });
+
+  if (query.isError) return null;
+
+  const stats = [
+    { value: query.data?.establishments, label: 'Estabelecimentos' },
+    { value: query.data?.beneficiaryEntities, label: 'Entidades parceiras' },
+    { value: query.data?.donations, label: 'Doações feitas' },
+  ];
+
+  return (
+    <dl className="flex gap-10" aria-busy={query.isLoading}>
+      {stats.map((stat) => (
+        <div key={stat.label} className="flex flex-col gap-1">
+          <dt className="text-xs text-[#ffffffaa]">{stat.label}</dt>
+          <dd className="order-first text-2xl font-bold tabular-nums">
+            {stat.value === undefined ? (
+              <span className="inline-block h-8 w-12 animate-pulse rounded bg-white/15" />
+            ) : (
+              numberFormat.format(stat.value)
+            )}
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
 
 export function BrandPanel() {
   return (
@@ -27,14 +60,7 @@ export function BrandPanel() {
           beneficiárias que mais precisam. Juntos, reduzimos o desperdício e alimentamos
           comunidades.
         </p>
-        <dl className="flex gap-10">
-          {stats.map((stat) => (
-            <div key={stat.label} className="flex flex-col gap-1">
-              <dt className="text-2xl font-bold">{stat.value}</dt>
-              <dd className="text-xs text-[#ffffffaa]">{stat.label}</dd>
-            </div>
-          ))}
-        </dl>
+        <PlatformStats />
       </div>
 
       <p className="text-xs text-[#ffffff66]">© 2026 Food Share. Todos os direitos reservados.</p>
